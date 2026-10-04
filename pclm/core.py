@@ -1,0 +1,134 @@
+"""Numerical PCLM operations, preserving the archived scorer's arithmetic."""
+from __future__ import annotations
+
+import numpy as np
+from PIL import Image
+from scipy.ndimage import uniform_filter
+from sklearn.metrics import average_precision_score
+
+
+def normalize(vector):
+    vector = np.asarray(vector, dtype=np.float32)
+    return vector / max(float(np.linalg.norm(vector)), 1e-12)
+
+
+def normalized_centers(centers):
+    centers = np.asarray(centers, dtype=np.float32)
+    return centers / np.maximum(np.linalg.norm(centers, axis=1, keepdims=True), 1e-12)
+
+
+def prepare_mask(mask, canvas_size=224, class_id=None):
+    """Nearest resize a 0/1/255 mask; semantic class IDs are optional."""
+    mask = np.asarray(mask)
+    if mask.ndim != 2:
+        raise ValueError("Masks must be single-channel class-index images")
+    if class_id is not None:
+        if int(class_id) in (0, 255):
+            raise ValueError("The target class ID must differ from background/ignore")
+        mask = np.where(mask == 255, 255, mask == int(class_id)).astype(np.uint8)
+    if not set(np.unique(mask)).issubset({0, 1, 255}):
+        raise ValueError("Use 0=background, 1=foreground, 255=ignored, or give class_id")
+    return np.asarray(Image.fromarray(mask.astype(np.uint8)).resize(
+        (canvas_size, canvas_size), Image.Resampling.NEAREST))
+
+
+def patch_fractions(mask, patch_grid=14, canvas_size=224):
+    if canvas_size % patch_grid:
+        raise ValueError("Canvas must divide exactly into the patch grid")
+    resized = prepare_mask(mask, canvas_size)
+    width = canvas_size // patch_grid
+    blocks = resized.reshape(patch_grid, width, patch_grid, width).transpose(0, 2, 1, 3)
+    blocks = blocks.reshape(patch_grid ** 2, width ** 2)
+    return ((blocks == 1).mean(1).astype(np.float32),
+            (blocks == 0).mean(1).astype(np.float32))
+
+
+def source_balanced_centers(patches, masks, patch_grid=14, canvas_size=224):
+    """Equal source weight after normalizing each masked region mean."""
+    patches, masks = list(patches), list(masks)
+    if not patches or len(patches) != len(masks):
+        raise ValueError("Provide equally many nonempty support features and masks")
+    source = {"fg": [], "bg": []}
+    embedding_dim = None
+    for patch, mask in zip(patches, masks):
+        patch = np.asarray(patch, np.float32)
+        if patch.ndim != 2 or patch.shape[0] != patch_grid ** 2:
+            raise ValueError("Support features must have shape [patch_grid**2, dimension]")
+        if embedding_dim is None:
+            embedding_dim = patch.shape[1]
+        if patch.shape[1] != embedding_dim or not np.isfinite(patch).all():
+            raise ValueError("Support feature dimensions must agree and be finite")
+        weights = patch_fractions(mask, patch_grid, canvas_size)
+        for region, weight in zip(("fg", "bg"), weights):
+            if weight.sum() <= 0:
+                raise ValueError("Each support must retain known foreground and background")
+            source[region].append(normalize((patch * weight[:, None]).sum(0) / weight.sum()))
+    return {region: normalized_centers([normalize(np.mean(values, axis=0))])
+            for region, values in source.items()}
+
+
+def crop_boxes(canvas_size=224, window_size=112, stride=56):
+    if not 0 < window_size <= canvas_size or stride <= 0:
+        raise ValueError("Invalid canvas, window, or stride")
+    positions = list(range(0, canvas_size - window_size + 1, stride))
+    if positions[-1] != canvas_size - window_size:
+        positions.append(canvas_size - window_size)
+    return [(x, y, x + window_size, y + window_size) for y in positions for x in positions]
+
+
+def project_patch_score(score, box, canvas_size=224):
+    score = np.asarray(score, np.float32)
+    if score.ndim != 2 or not np.isfinite(score).all():
+        raise ValueError("Patch scores must be a finite two-dimensional array")
+    x0, y0, x1, y1 = map(int, box)
+    if not 0 <= x0 < x1 <= canvas_size or not 0 <= y0 < y1 <= canvas_size:
+        raise ValueError("View box is outside the canvas")
+    resized = np.asarray(Image.fromarray(score).resize(
+        (x1 - x0, y1 - y0), Image.Resampling.NEAREST), dtype=np.float32)
+    result = np.full((canvas_size, canvas_size), np.nan, np.float32)
+    result[y0:y1, x0:x1] = resized
+    return result
+
+
+def coverage_mean(maps):
+    values = np.stack([np.asarray(value, np.float32) for value in maps])
+    valid = np.isfinite(values)
+    count = valid.sum(0)
+    if np.any(count == 0):
+        raise ValueError("Views must cover the whole canvas")
+    # Match the historical scorer: FP32 sum, integer coverage division, FP32 output.
+    return (np.where(valid, values, 0.0).sum(0) / count).astype(np.float32)
+
+
+def heatmap(patches, centers, boxes, patch_grid=14, canvas_size=224, smoothing=3):
+    patches = np.asarray(patches, np.float32)
+    if patches.ndim != 3 or patches.shape[:2] != (len(boxes), patch_grid ** 2):
+        raise ValueError("Query features must have shape [views, patch_grid**2, dimension]")
+    for region in ("fg", "bg"):
+        if np.asarray(centers[region]).shape != (1, patches.shape[-1]):
+            raise ValueError("Exactly one foreground and one background center are required")
+    if smoothing < 1 or smoothing % 2 != 1:
+        raise ValueError("Smoothing width must be a positive odd integer")
+    # Keep two dot products: reassociating z @ (fg-bg) can change tied FP32 scores.
+    raw = ((patches @ centers["fg"].T).max(-1)
+           - (patches @ centers["bg"].T).max(-1))
+    score = np.asarray(raw, np.float32).reshape(len(boxes), patch_grid, patch_grid)
+    if smoothing > 1:
+        score = uniform_filter(score, size=(1, smoothing, smoothing), mode="nearest")
+    result = coverage_mean([project_patch_score(s, box, canvas_size)
+                            for s, box in zip(score, boxes)])
+    if not np.isfinite(result).all():
+        raise ValueError("Nonfinite heatmap")
+    return result
+
+
+def pixel_average_precision(score, mask):
+    score, mask = np.asarray(score, np.float32), np.asarray(mask)
+    if score.shape != mask.shape or score.ndim != 2:
+        raise ValueError("Score and mask must be two-dimensional and have the same shape")
+    if not set(np.unique(mask)).issubset({0, 1, 255}):
+        raise ValueError("Use 0=background, 1=foreground, 255=ignored")
+    known = mask != 255
+    if not np.isfinite(score[known]).all() or not np.any(mask[known] == 1):
+        raise ValueError("Known scores must be finite and include foreground pixels")
+    return float(average_precision_score((mask[known] == 1).astype(np.uint8), score[known]))

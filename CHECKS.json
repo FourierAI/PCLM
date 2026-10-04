@@ -1,0 +1,62 @@
+{
+  "fixture_regression": {
+    "global": {
+      "heatmap_max_abs_error": 0.0,
+      "AP": 0.8156272624360911,
+      "AP_error": 0.0
+    },
+    "tiles4": {
+      "heatmap_max_abs_error": 0.0,
+      "AP": 0.869130053687683,
+      "AP_error": 0.0
+    },
+    "overlap9": {
+      "heatmap_max_abs_error": 0.0,
+      "AP": 0.8815118018852809,
+      "AP_error": 0.0
+    }
+  },
+  "patch_fractions_original_equivalence": "exact for three mask sizes",
+  "benchmark_rerun": false,
+  "GPU_inference_rerun": false,
+  "unit_checks": {
+    "passed": 6
+  },
+  "bundled_clip_import": "passed in existing project .venv",
+  "synthetic_CPU_CLI_smoke": {
+    "commands": [
+      "build-supports",
+      "predict",
+      "evaluate"
+    ],
+    "shape": [
+      224,
+      224
+    ],
+    "finite": true,
+    "pixel_AP": 0.8822349220827521
+  },
+  "fresh_dependency_install": false,
+  "verification_environment": "CPU; existing project .venv for CLIP end-to-end smoke; Python 3.12",
+  "release_validation": {
+    "date_utc": "2026-10-04",
+    "unit_tests": {
+      "command": "python -m unittest discover -s tests -v",
+      "passed": 6,
+      "failed": 0
+    },
+    "cli_help": {
+      "commands": [
+        "pclm",
+        "pclm build-supports",
+        "pclm predict",
+        "pclm evaluate"
+      ],
+      "passed": 4
+    },
+    "algorithm_files": "Unchanged from the standalone extraction accompanying manuscript revision v4.",
+    "environment": "Existing project Python environment; no fresh dependency installation.",
+    "benchmark_rerun": false,
+    "GPU_inference_rerun": false
+  }
+}

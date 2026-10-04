@@ -1,0 +1,21 @@
+# Local environments and generated Python files
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local inputs, checkpoints, and generated predictions
+outputs/
+data/
+checkpoints/
+*.pt
+*.pth
+*.npz
+supports.json
+queries.json
+
+# Credentials and machine-specific files
+.env
+.env.*
+.DS_Store
