@@ -3,9 +3,15 @@
   "canvas_size": 224,
   "window_size": 112,
   "window_stride": 56,
-  "smoothing_width": 3,
+  "smoothing_width": 0,
   "primary_support_count": 5,
-  "support_seeds": [11, 23, 37, 53, 71],
+  "support_seeds": [
+    11,
+    23,
+    37,
+    53,
+    71
+  ],
   "small_area_fraction": 0.05,
   "backbone": {
     "openai_name": "ViT-B/16",
@@ -22,5 +28,10 @@
     "scoring": "float32; separate foreground and background dot products",
     "cuda_matmul_allow_tf32": false,
     "cudnn_allow_tf32": true
-  }
+  },
+  "score_interpolation": "bilinear",
+  "fusion": "gaussian",
+  "gaussian_sigma": 0.5,
+  "weight_interpolation": "nearest",
+  "readout_version": "none-bilinear-gaussian-20261204"
 }

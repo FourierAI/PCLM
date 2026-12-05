@@ -5,6 +5,7 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import uniform_filter
 from sklearn.metrics import average_precision_score
+from ._readout import project_gaussian, fuse_dense_maps, pixel_metrics
 
 
 def normalize(vector):
@@ -100,26 +101,56 @@ def coverage_mean(maps):
     return (np.where(valid, values, 0.0).sum(0) / count).astype(np.float32)
 
 
-def heatmap(patches, centers, boxes, patch_grid=14, canvas_size=224, smoothing=3):
+def heatmap(patches, centers, boxes, patch_grid=14, canvas_size=224, smoothing=0,
+            interpolation='bilinear', fusion='gaussian', sigma=.5):
     patches = np.asarray(patches, np.float32)
     if patches.ndim != 3 or patches.shape[:2] != (len(boxes), patch_grid ** 2):
         raise ValueError("Query features must have shape [views, patch_grid**2, dimension]")
     for region in ("fg", "bg"):
         if np.asarray(centers[region]).shape != (1, patches.shape[-1]):
             raise ValueError("Exactly one foreground and one background center are required")
-    if smoothing < 1 or smoothing % 2 != 1:
-        raise ValueError("Smoothing width must be a positive odd integer")
+    if smoothing < 0 or (smoothing and smoothing % 2 != 1):
+        raise ValueError("Use smoothing=0 for none, or a positive odd width for an ablation")
     # Keep two dot products: reassociating z @ (fg-bg) can change tied FP32 scores.
     raw = ((patches @ centers["fg"].T).max(-1)
            - (patches @ centers["bg"].T).max(-1))
     score = np.asarray(raw, np.float32).reshape(len(boxes), patch_grid, patch_grid)
     if smoothing > 1:
         score = uniform_filter(score, size=(1, smoothing, smoothing), mode="nearest")
-    result = coverage_mean([project_patch_score(s, box, canvas_size)
-                            for s, box in zip(score, boxes)])
+    result = replay(score, boxes=boxes, canvas_size=canvas_size,
+                    interpolation=interpolation, fusion=fusion, sigma=sigma)
     if not np.isfinite(result).all():
         raise ValueError("Nonfinite heatmap")
     return result
+
+
+def replay(raw_scores, boxes=None, canvas_size=224, interpolation='bilinear',
+           fusion='gaussian', sigma=.5):
+    """Reconstruct finite raw patch scores, without implicit global-view removal.
+
+    Input shape is (..., views, grid, grid). Default expects exactly nine local
+    views. A global input requires one full-canvas box explicitly. Global maps
+    use their direct interpolation, without a redundant weight multiply/divide.
+    """
+    raw = np.asarray(raw_scores, np.float32)
+    boxes = crop_boxes(canvas_size) if boxes is None else list(boxes)
+    if raw.ndim < 3 or raw.shape[-3] != len(boxes) or not np.isfinite(raw).all():
+        raise ValueError('Raw scores must be finite (...,views,grid,grid) matching boxes')
+    if raw.shape[-2] != raw.shape[-1] or interpolation not in ('bilinear','nearest'):
+        raise ValueError('Use square score grids and bilinear or nearest interpolation')
+    resample = Image.Resampling.BILINEAR if interpolation == 'bilinear' else Image.Resampling.NEAREST
+    if len(boxes) == 1 and tuple(boxes[0]) == (0,0,canvas_size,canvas_size):
+        flat = raw[...,0,:,:].reshape(-1,raw.shape[-1],raw.shape[-1])
+        dense = np.stack([np.asarray(Image.fromarray(s).resize((canvas_size,canvas_size),resample),np.float32) for s in flat])
+        return dense.reshape(*raw.shape[:-3],canvas_size,canvas_size)
+    if interpolation == 'bilinear':
+        return project_gaussian(raw, boxes=boxes, canvas_size=canvas_size, fusion=fusion, sigma=sigma)
+    shapes = {(y1-y0,x1-x0) for x0,y0,x1,y1 in boxes}
+    if len(shapes) != 1:raise ValueError('View footprints must have equal dimensions')
+    height,width = next(iter(shapes));flat=raw.reshape(-1,raw.shape[-1],raw.shape[-1])
+    dense=np.stack([np.asarray(Image.fromarray(s).resize((width,height),resample),np.float32) for s in flat])
+    return fuse_dense_maps(dense.reshape(*raw.shape[:-2],height,width),boxes=boxes,
+                           grid_size=raw.shape[-1],canvas_size=canvas_size,fusion=fusion,sigma=sigma)
 
 
 def pixel_average_precision(score, mask):

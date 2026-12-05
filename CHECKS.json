@@ -1,62 +1,31 @@
 {
-  "fixture_regression": {
-    "global": {
-      "heatmap_max_abs_error": 0.0,
-      "AP": 0.8156272624360911,
-      "AP_error": 0.0
-    },
-    "tiles4": {
-      "heatmap_max_abs_error": 0.0,
-      "AP": 0.869130053687683,
-      "AP_error": 0.0
-    },
-    "overlap9": {
-      "heatmap_max_abs_error": 0.0,
-      "AP": 0.8815118018852809,
-      "AP_error": 0.0
-    }
+  "status": "passed",
+  "version": "0.3.1",
+  "checked_utc": "2026-12-05T10:39:25.366426+00:00",
+  "scope": "Data-free validation of the source tree and a wheel built and installed from that tree.",
+  "python": "3.12.13",
+  "build_tools": {
+    "setuptools": "75.8.2",
+    "wheel": "0.45.1"
   },
-  "patch_fractions_original_equivalence": "exact for three mask sizes",
-  "benchmark_rerun": false,
-  "GPU_inference_rerun": false,
-  "unit_checks": {
-    "passed": 6
+  "unit_tests": {
+    "source": 17,
+    "installed_wheel": 17,
+    "precision_policy": 5
   },
-  "bundled_clip_import": "passed in existing project .venv",
-  "synthetic_CPU_CLI_smoke": {
-    "commands": [
-      "build-supports",
-      "predict",
-      "evaluate"
-    ],
-    "shape": [
-      224,
-      224
-    ],
-    "finite": true,
-    "pixel_AP": 0.8822349220827521
-  },
-  "fresh_dependency_install": false,
-  "verification_environment": "CPU; existing project .venv for CLIP end-to-end smoke; Python 3.12",
-  "release_validation": {
-    "date_utc": "2026-10-04",
-    "unit_tests": {
-      "command": "python -m unittest discover -s tests -v",
-      "passed": 6,
-      "failed": 0
-    },
-    "cli_help": {
-      "commands": [
-        "pclm",
-        "pclm build-supports",
-        "pclm predict",
-        "pclm evaluate"
-      ],
-      "passed": 4
-    },
-    "algorithm_files": "Unchanged from the standalone extraction accompanying manuscript revision v4.",
-    "environment": "Existing project Python environment; no fresh dependency installation.",
-    "benchmark_rerun": false,
-    "GPU_inference_rerun": false
-  }
+  "CLI_help": [
+    "root",
+    "build-supports",
+    "predict",
+    "evaluate",
+    "replay"
+  ],
+  "installed_CLI_help": true,
+  "installed_package_bytes_equal_source": true,
+  "packaged_configuration_and_third_party_license": true,
+  "canonical_readout_sha256": "b93d8169741c13782cdd37c20b9e29b378f46e76a2d107c961ddccda613eb130",
+  "built_wheel_sha256": "7d81d4787672258a16c42ae145bd4d7b51259d757da5b825c774b15b595b85df",
+  "checkpoint_loading_mocked_for_precision_policy_tests": true,
+  "new_RGB_or_GPU_neural_forwards_run": false,
+  "full_benchmark_rerun": false
 }

@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pclm-localization"
+version = "0.3.1"
+description = "Frozen CLIP localization with prototype contrast and fixed Gaussian fusion"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26", "scipy>=1.11", "Pillow>=10", "scikit-learn>=1.4"]
+
+[project.optional-dependencies]
+inference = ["torch>=2.2"]
+
+[project.scripts]
+pclm = "pclm.__main__:main"
+
+[tool.setuptools.packages.find]
+include = ["pclm*"]
+
+[tool.setuptools.package-data]
+pclm = ["data/*.json"]
+"pclm._vendor" = ["CLIP_LICENSE"]

@@ -1,27 +1,32 @@
-# Source provenance
+# Implementation provenance
 
-The standalone entry point consolidates these existing project components:
+Version 0.3.1 synchronizes the repository with the current PCLM implementation.
+It builds on commit `b092631c54a109568502dea9410cacda4dce16d9`, retaining
+source-balanced prototype fitting and the two FP32 foreground/background dot
+products.
 
-| Component | Original source |
-| --- | --- |
-| Frozen CLIP model and feature projection | `src/clip_interpretability/models/generic_class_center_clip.py` |
-| Soft masks and source-balanced prototypes | `src/clip_interpretability/methods/class_prototypes.py` |
-| View geometry and coverage mean | `src/clip_interpretability/methods/sliding_overlap.py` |
-| Pixel AP | `src/clip_interpretability/evaluation/localization_metrics.py` |
-| Standalone input path and FP16 feature roundtrip | `scripts/infer_protozoom.py` |
-| OpenAI CLIP loader, architecture, tokenizer, and license | `docs/research/cci_idea/pilot/vendor/` |
+The default readout uses no patch-grid smoothing, PIL bilinear score
+reconstruction, and normalized fixed Gaussian fusion with sigma 0.5.
+`pclm/_readout.py` is an unchanged copy of the canonical numerical module:
 
-`ProtoZoom` and `P` are historical project identifiers for the corresponding
-PCLM implementation. The public-facing module is named `pclm`.
+- SHA256: `b93d8169741c13782cdd37c20b9e29b378f46e76a2d107c961ddccda613eb130`
 
-The model module preserves the existing model execution, with its vendor and
-checkpoint paths adapted to this package. The numerical module removes unrelated
-comparators while preserving the PCLM operations. The CLI separates support
-construction from query inference and adds evaluation of local score/mask pairs.
+Global inference uses direct bilinear projection. Historical nearest/coverage
+primitives are explicit functions used by numerical tests; they are not the
+default. RGB feature extraction performs the declared FP16-storage to
+FP32-scoring roundtrip; feature APIs consume already prepared tokens.
 
-The official CLIP checkpoint SHA-256 is
-`5806e77cd80f8b59890b7e101eabd078d9fb84e6937f9e85e4ecb61988df416f`.
-It is a required input and is not bundled.
+The shared encoder constructor applies the configured Torch backend precision
+policy for CLI, API and direct construction. `pyproject.toml` provides an
+installable package, the `pclm` command and its packaged configuration.
 
-See `CHECKS.json` for the results of the release checks. GPU feature extraction
-and a fresh installation have not been rerun for this extraction.
+The OpenAI CLIP model construction code in `pclm/_vendor/clip_model.py` is
+included under its original MIT license in `pclm/_vendor/CLIP_LICENSE`.
+The current loader uses the model constructor directly, so the earlier
+repository-root `vendor/clip` tokenizer and download helpers are no longer
+needed. The checkpoint is supplied locally and verified against the pinned
+SHA256. No additional license is granted for original PCLM code.
+
+`CHECKS.json` records data-free source and installed-package tests for this
+synchronization. `MANIFEST.sha256` covers all current tracked files except
+itself. Research data remain scheduled for public release after publication.

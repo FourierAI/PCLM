@@ -8,20 +8,33 @@ import torch
 from PIL import Image
 
 
+def configure_backend_precision(precision=None):
+    """Apply the declared process-wide Torch precision policy before loading a model."""
+    precision = {} if precision is None else precision
+    matmul = precision.get("cuda_matmul_allow_tf32", False)
+    cudnn = precision.get("cudnn_allow_tf32", True)
+    if not isinstance(matmul, bool) or not isinstance(cudnn, bool):
+        raise ValueError("TF32 precision options must be booleans")
+    torch.backends.cuda.matmul.allow_tf32 = matmul
+    torch.backends.cudnn.allow_tf32 = cudnn
+
+
 class GenericClassCenterClip:
     """Load a pinned OpenAI CLIP ViT and expose normalized patch embeddings."""
 
-    def __init__(self, root, specification, device="cuda:0"):
-        vendor = Path(__file__).resolve().parents[1] / "vendor"
-        if str(vendor) not in sys.path:
-            sys.path.insert(0, str(vendor))
-        import clip
+    def __init__(self, root, specification, device="cuda:0", precision=None):
+        configure_backend_precision(precision)
+        from ._vendor.clip_model import build_model
 
         checkpoint = Path(specification["checkpoint"]).expanduser().resolve()
         actual = hashlib.sha256(checkpoint.read_bytes()).hexdigest()
         if actual != specification["sha256"]:
             raise ValueError(f"CLIP checksum mismatch for {checkpoint}: {actual}")
-        self.model, _ = clip.load(str(checkpoint), device=device, jit=False)
+        # Identical pinned-JIT -> official build_model path used by clip.load(jit=False).
+        # No tokenizer or torchvision preprocessing is imported: this method uses prepare().
+        scripted = torch.jit.load(str(checkpoint), map_location="cpu").eval()
+        self.model = build_model(scripted.state_dict()).to(device)
+        del scripted
         self.model = self.model.float().eval().requires_grad_(False)
         self.device = device
         self.input_resolution = int(self.model.visual.input_resolution)

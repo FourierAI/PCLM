@@ -7,7 +7,7 @@ __pycache__/
 
 # Local inputs, checkpoints, and generated predictions
 outputs/
-data/
+/data/
 checkpoints/
 *.pt
 *.pth
@@ -19,3 +19,8 @@ queries.json
 .env
 .env.*
 .DS_Store
+
+# Package builds
+build/
+dist/
+*.egg-info/

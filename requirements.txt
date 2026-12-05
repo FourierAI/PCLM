@@ -1,11 +1,6 @@
-# Versions of the existing research environment; choose the torch build for your device.
 numpy==2.2.5
 scipy==1.15.2
 Pillow==11.2.1
 scikit-learn==1.6.1
-torch==2.11.0
-torchvision==0.26.0
-ftfy==6.3.1
-regex==2026.4.4
-tqdm>=4.64
-packaging>=23
+# Install a CPU/CUDA torch build appropriate to your machine for image inference.
+torch>=2.2

@@ -11,7 +11,8 @@ Run the commands below from this directory, using Python 3.12. Install the
 dependencies into an environment with the appropriate CPU or CUDA PyTorch build:
 
 ```bash
-python -m pip install -r requirements.txt
+python -m pip install .
+# For RGB inference, also install a suitable PyTorch build (pip install ".[inference]").
 python -m unittest discover -s tests -v
 python -m pclm --help
 ```
@@ -20,8 +21,8 @@ The requirements record the existing research environment. Fresh dependency
 installation is a separate step; the numerical checks use only NumPy, SciPy,
 Pillow, and scikit-learn.
 
-The OpenAI CLIP loader used by the project is included in `vendor/`, with its
-original MIT license. Obtain the official **ViT-B/16** checkpoint through
+The OpenAI CLIP model construction code is included in `pclm/_vendor/`, with
+its original MIT license. Obtain the official **ViT-B/16** checkpoint through
 [OpenAI CLIP](https://github.com/openai/CLIP) and give its local path with
 `--checkpoint`. The command verifies the pinned SHA-256 in
 `configs/pclm_vit_b16.json` before loading it. Commands do not fetch model weights.
@@ -67,7 +68,7 @@ Use `--device cpu` for CPU execution. The NPZ `score` array is a signed
 greater similarity to the foreground prototype. Set `--views global` to run
 the corresponding single-view ablation; the default is `overlap9`.
 
-## 3. Evaluate pixel AP
+## 3. Evaluate localization metrics
 
 ```bash
 python -m pclm evaluate \
@@ -76,7 +77,7 @@ python -m pclm evaluate \
 ```
 
 Evaluation uses nearest mask resizing, excludes ignored pixels, and uses
-scikit-learn's threshold-grouped average precision so equal-score pixels are
+threshold-grouped average precision, independently checked against scikit-learn, so equal-score pixels are
 handled together. For a semantic mask, supply `--class-id`. To evaluate a set,
 use `--manifest queries.json` with this structure:
 
@@ -90,8 +91,9 @@ use `--manifest queries.json` with this structure:
 ```
 
 Paths are relative to the manifest. Each record may include `class_id`.
-The report contains per-query AP and its arithmetic mean, in both fraction and
-percentage units. Benchmark support-bank averaging, dataset mappings, and
+The report contains per-query AP, exact uniform-tie pointing (`P_U`), zero-threshold
+foreground IoU (`IoU0`, score >= 0), and first-maximum pointing (`P_first`). It
+also reports arithmetic mean AP in fraction and percentage units. Benchmark support-bank averaging, dataset mappings, and
 bootstrap confidence intervals belong to the experiment protocol and are not
 computed by this single-bank evaluator.
 
@@ -99,14 +101,20 @@ computed by this single-bank evaluator.
 
 - OpenAI CLIP ViT-B/16 is frozen and executed in FP32 through transformer block 9.
   Patch tokens are passed through CLIP's final layer normalization and projection,
-  then normalized. Features make the paper's FP16-storage → FP32-scoring roundtrip.
+  then normalized. RGB support/query paths make the paper's FP16-storage → FP32-scoring
+  roundtrip. Feature-level `fit` and `localize` accept already prepared FP32
+  tokens; they do not repeat this roundtrip.
 - Supports are warped to 224 × 224. Soft foreground/background weights are the
-  known-pixel fractions inside each patch. The two region means are normalized
+  foreground/background pixel counts divided by all pixels in each patch
+  (256 for ViT-B/16). Ignored pixels contribute to neither numerator, so the two
+  weights can sum to less than one. The two region means are normalized
   per support, averaged equally across supports, and normalized again.
 - Queries first become a shared 224 × 224 canvas. Nine 112 × 112 windows at stride
-  56 are independently resized and encoded. Their contrast scores receive a
-  3 × 3 mean filter with nearest boundary padding, nearest projection, and an
-  arithmetic mean over the views covering each canvas pixel.
+  56 are independently resized and encoded. Their contrast scores receive
+  no smoothing. PIL bilinear interpolation projects each raw score grid to its
+  112 × 112 footprint. Fusion uses fixed positive Gaussian weights evaluated at
+  patch centers, sigma 0.5, nearest-expanded to the same footprint. The weighted
+  sum is divided by the sum of weights at each canvas pixel.
 - Scoring retains the historical two-dot-product order, `z @ fg - z @ bg`.
   This package stores both FP32 centers (4 KiB per class). Their algebraic
   difference is a single 512-dimensional FP32 direction (2 KiB); computing with
@@ -124,4 +132,74 @@ Dataset images, annotations, trained weights, cached features, and historical
 benchmark arrays are separate resources. The release checks validate the
 numerical extraction; they do not constitute a new run of the paper benchmark.
 The original PCLM code does not include an additional license grant. The
-included third-party CLIP code retains its MIT license in `vendor/CLIP_LICENSE`.
+included third-party CLIP code retains its MIT license in `pclm/_vendor/CLIP_LICENSE`.
+
+## Python API and cache replay
+
+Feature-level inference needs no checkpoint or original workspace. It casts
+inputs to FP32 without renormalizing descriptors or applying an FP16 roundtrip.
+For the archived experimental arithmetic, pass descriptors already converted
+from FP32 to FP16 and back to FP32, without renormalizing after reload; the RGB
+entry points perform this conversion automatically:
+
+```python
+from pclm import PCLM, replay, pixel_metrics
+
+model = PCLM().fit(support_patches, support_masks)
+score = model.localize(query_patches)
+# support_patches: [K, 196, 512], masks: K binary/ignore masks
+# query_patches: [9, 196, 512], projected unit-token features, FP32
+# Select query_patches = cached_patches[1:] for a ten-view cache.
+metrics = pixel_metrics(score, query_mask)
+```
+
+RGB inputs use the same frozen encoder and bicubic canvas/crop preparation:
+
+```python
+model = PCLM.from_checkpoint("/path/to/ViT-B-16.pt", device="cpu")
+model.fit_images(support_images, support_masks)
+score = model.localize_image(query_image)
+```
+
+Replay stored raw margins directly, with no model weights:
+
+```bash
+python -m pclm replay --input raw_scores.npz --key raw_scores --output map.npz
+# For a [5, 10, 14, 14] archive containing a global view followed by nine windows:
+python -m pclm replay --input margins.npz --key raw_margin --bank 0 \
+  --drop-global --output bank0_map.npz
+```
+
+`replay` expects exactly nine local views by default. It never silently mixes a
+global view into the nine-window map. The `global` ablation uses direct bilinear
+interpolation; it has no inter-window fusion. Fixed-grid Gaussian weights use
+`xi = 2*(j+0.5)/g - 1` and `exp(-(xi_x**2+xi_y**2)/(2*0.5**2))`; weights,
+products, and sequential window sums use FP32. `P_U` uses exact score ties, and
+all metrics exclude mask value 255.
+
+Version 0.3.1 updates the numerical default of the earlier implementation at
+`b092631c54a109568502dea9410cacda4dce16d9` to match the current method.
+`PROVENANCE.md` identifies the retained code and canonical readout;
+`CHECKS.json` records the source and installed-package checks.
+
+
+## v0.3.1 precision policy and validation scope
+
+CLI model construction and `PCLM.from_checkpoint()` apply the same declared Torch
+backend policy in the shared encoder constructor: CUDA matrix-multiplication
+TF32 is disabled and cuDNN TF32 is enabled by the default configuration. These
+are process-wide Torch settings. The constructor applies them before loading
+weights, including when the host process starts with the opposite settings.
+Direct encoder construction accepts an explicit `precision` mapping; omitted
+values use the same defaults. Feature-only `fit`, `localize`, and cached `replay`
+use NumPy and do not change Torch backend settings.
+
+Version 0.3.1 changes this precision-policy plumbing and no score, prototype,
+interpolation, weighting, or metric formula. The current source and installed-package checks are recorded in `CHECKS.json`.
+Earlier implementation history remains available through Git commits.
+
+## Data availability
+
+The research data generated in this study will be made publicly available after
+publication. Obtain third-party benchmark images and annotations from their
+official dataset providers. Model checkpoints are loaded from a local path.

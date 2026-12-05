@@ -9,23 +9,21 @@ import numpy as np
 from PIL import Image
 
 from .core import (crop_boxes, heatmap, pixel_average_precision, prepare_mask,
-                   source_balanced_centers)
+                   source_balanced_centers, replay, pixel_metrics)
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def configuration():
-    return json.loads((ROOT / "configs/pclm_vit_b16.json").read_text())
+    return json.loads((Path(__file__).parent / "data/pclm_vit_b16.json").read_text())
 
 
 def encoder(args, config):
     import torch
     from .model import GenericClassCenterClip
     torch.set_num_threads(2)
-    torch.backends.cuda.matmul.allow_tf32 = False
-    torch.backends.cudnn.allow_tf32 = True
     spec = dict(config["backbone"], checkpoint=str(args.checkpoint))
-    return GenericClassCenterClip(ROOT, spec, args.device)
+    return GenericClassCenterClip(ROOT, spec, args.device, precision=config["precision"])
 
 
 def features(model, images, layer):
@@ -91,14 +89,34 @@ def predict(args):
     images = [canvas.crop(box) for box in boxes]
     patches = features(model, images, config["backbone"]["feature_layer"])
     score = heatmap(patches, centers, boxes, config["backbone"]["patch_grid"],
-                    config["canvas_size"], config["smoothing_width"])
+                    config["canvas_size"], config["smoothing_width"],
+                    config['score_interpolation'],config['fusion'],config['gaussian_sigma'])
     save_npz(args.output, score=score, class_name=np.array(class_name),
              support_count=np.array(support_count), views=np.array(args.views),
              checkpoint_sha256=np.array(config["backbone"]["sha256"]),
-             feature_layer=np.array(config["backbone"]["feature_layer"]))
+             feature_layer=np.array(config["backbone"]["feature_layer"]),
+             smoothing_width=np.array(config['smoothing_width']),
+             interpolation=np.array(config['score_interpolation']),
+             fusion=np.array(config['fusion'] if args.views=='overlap9' else 'none'),
+             gaussian_sigma=np.array(config['gaussian_sigma']))
     print(json.dumps({"output": str(args.output.resolve()), "shape": list(score.shape),
                       "class_name": class_name, "views": args.views,
                       "score_min": float(score.min()), "score_max": float(score.max())}, indent=2))
+
+
+def replay_command(args):
+    with np.load(args.input,allow_pickle=False) as z:raw=z[args.key].astype(np.float32)
+    if args.bank is not None:
+        if raw.ndim!=4:raise ValueError('--bank requires a banks x views x grid x grid tensor')
+        raw=raw[args.bank]
+    if args.drop_global:
+        if raw.shape[-3]!=10:raise ValueError('--drop-global requires exactly ten saved views')
+        raw=raw[...,1:,:,:]
+    boxes=[(0,0,224,224)] if args.views=='global' else crop_boxes()
+    score=replay(raw,boxes=boxes)
+    readout='none/bilinear/Gaussian sigma0.5' if args.views=='overlap9' else 'none/bilinear/global'
+    save_npz(args.output,score=score,readout=np.array(readout),views=np.array(args.views))
+    print(json.dumps({'output':str(args.output.resolve()),'shape':list(score.shape),'readout':readout}))
 
 
 def evaluate(args):
@@ -122,10 +140,12 @@ def evaluate(args):
             score = archive["score"].astype(np.float32)
         with Image.open(base / item["mask"]) as source:
             mask = prepare_mask(np.asarray(source), config["canvas_size"], item.get("class_id"))
-        ap = pixel_average_precision(score, mask)
+        metrics=pixel_metrics(score,mask)
+        ap = float(metrics[0])
         known = mask != 255
         fraction = float(np.sum(mask == 1) / np.sum(known))
         rows.append({"id": item.get("id", str(index)), "pixel_ap": ap,
+                     "P_U":float(metrics[1]),"IoU0":float(metrics[2]),"P_first":float(metrics[3]),
                      "foreground_fraction_known": fraction})
     result = {"queries": len(rows), "mean_pixel_ap": float(np.mean([r["pixel_ap"] for r in rows])),
               "mean_pixel_ap_percent": float(100 * np.mean([r["pixel_ap"] for r in rows])),
@@ -161,6 +181,14 @@ def main():
     evaluate_parser.add_argument("--class-id", type=int)
     evaluate_parser.add_argument("--output", type=Path)
     evaluate_parser.set_defaults(run=evaluate)
+    replay_parser=commands.add_parser('replay',help='Reconstruct raw patch scores without an encoder or checkpoint')
+    replay_parser.add_argument('--input',type=Path,required=True)
+    replay_parser.add_argument('--key',default='raw_scores')
+    replay_parser.add_argument('--bank',type=int)
+    replay_parser.add_argument('--drop-global',action='store_true',help='Explicitly remove first view from a ten-view cache')
+    replay_parser.add_argument('--views',choices=('overlap9','global'),default='overlap9')
+    replay_parser.add_argument('--output',type=Path,required=True)
+    replay_parser.set_defaults(run=replay_command)
     args = parser.parse_args()
     try:
         args.run(args)
