@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 from .core import (crop_boxes, heatmap, pixel_average_precision, prepare_mask,
-                   source_balanced_centers, replay, pixel_metrics)
+                   source_balanced_centers, replay, pixel_metrics, convert_semantic_mask)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -108,9 +108,12 @@ def replay_command(args):
     with np.load(args.input,allow_pickle=False) as z:raw=z[args.key].astype(np.float32)
     if args.bank is not None:
         if raw.ndim!=4:raise ValueError('--bank requires a banks x views x grid x grid tensor')
+        if not 0 <= args.bank < raw.shape[0]:
+            raise ValueError(f'--bank must be between 0 and {raw.shape[0] - 1}')
         raw=raw[args.bank]
     if args.drop_global:
-        if raw.shape[-3]!=10:raise ValueError('--drop-global requires exactly ten saved views')
+        if raw.ndim < 3 or raw.shape[-3]!=10:
+            raise ValueError('--drop-global requires (...,10,grid,grid) with exactly ten saved views')
         raw=raw[...,1:,:,:]
     boxes=[(0,0,224,224)] if args.views=='global' else crop_boxes()
     score=replay(raw,boxes=boxes)
@@ -146,7 +149,8 @@ def evaluate(args):
         fraction = float(np.sum(mask == 1) / np.sum(known))
         rows.append({"id": item.get("id", str(index)), "pixel_ap": ap,
                      "P_U":float(metrics[1]),"IoU0":float(metrics[2]),"P_first":float(metrics[3]),
-                     "foreground_fraction_known": fraction})
+                     "foreground_fraction_known": fraction,
+                     "foreground_fraction_canvas": float(np.sum(mask == 1) / mask.size)})
     result = {"queries": len(rows), "mean_pixel_ap": float(np.mean([r["pixel_ap"] for r in rows])),
               "mean_pixel_ap_percent": float(100 * np.mean([r["pixel_ap"] for r in rows])),
               "per_query": rows}
@@ -155,6 +159,17 @@ def evaluate(args):
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(rendered + "\n")
     print(rendered)
+
+
+def convert_mask_command(args):
+    with Image.open(args.input) as source:
+        mask = convert_semantic_mask(np.asarray(source), args.dataset, args.class_ids)
+    if args.output.suffix.lower() != '.png':
+        raise ValueError('Use a .png output to preserve exact integer mask labels')
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(mask).save(args.output)
+    print(json.dumps({'output': str(args.output.resolve()), 'shape': list(mask.shape),
+                      'labels': [int(v) for v in np.unique(mask)]}))
 
 
 def main():
@@ -189,6 +204,12 @@ def main():
     replay_parser.add_argument('--views',choices=('overlap9','global'),default='overlap9')
     replay_parser.add_argument('--output',type=Path,required=True)
     replay_parser.set_defaults(run=replay_command)
+    convert = commands.add_parser('convert-mask', help='Convert VOC/ADE20K/Pets labels to 0/1/255')
+    convert.add_argument('--input', type=Path, required=True)
+    convert.add_argument('--output', type=Path, required=True)
+    convert.add_argument('--dataset', choices=('voc', 'ade20k', 'pets'), required=True)
+    convert.add_argument('--class-ids', type=int, nargs='+')
+    convert.set_defaults(run=convert_mask_command)
     args = parser.parse_args()
     try:
         args.run(args)

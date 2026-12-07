@@ -5,7 +5,8 @@ import numpy as np
 from PIL import Image
 from scipy.ndimage import uniform_filter
 from sklearn.metrics import average_precision_score
-from ._readout import project_gaussian, fuse_dense_maps, pixel_metrics
+from ._readout import (project_gaussian, fuse_dense_maps, pixel_metrics,
+                       _positive_integer, _validated_boxes, _validate_fusion)
 
 
 def normalize(vector):
@@ -20,6 +21,7 @@ def normalized_centers(centers):
 
 def prepare_mask(mask, canvas_size=224, class_id=None):
     """Nearest resize a 0/1/255 mask; semantic class IDs are optional."""
+    canvas_size = _positive_integer(canvas_size, "canvas_size")
     mask = np.asarray(mask)
     if mask.ndim != 2:
         raise ValueError("Masks must be single-channel class-index images")
@@ -33,7 +35,43 @@ def prepare_mask(mask, canvas_size=224, class_id=None):
         (canvas_size, canvas_size), Image.Resampling.NEAREST))
 
 
+def convert_semantic_mask(mask, dataset, class_ids=None):
+    """Convert original label IDs to 0/1/255 without resizing or changing RGB.
+
+    VOC: target IDs foreground, 255 ignored, all other IDs background.
+    ADE20K: target-ID union foreground, 0 and 255 ignored.
+    Oxford-IIIT Pets trimap: 1 foreground, 2 background, 3 ignored.
+    Target IDs must follow the original dataset's indexed PNG convention.
+    """
+    mask = np.asarray(mask)
+    if mask.ndim != 2 or not np.issubdtype(mask.dtype, np.integer):
+        raise ValueError("Semantic masks must be single-channel integer label images")
+    if dataset == 'pets':
+        if class_ids:
+            raise ValueError("Pets trimaps do not take class IDs; label 1 is foreground")
+        if not set(np.unique(mask)) <= {1, 2, 3}:
+            raise ValueError("Original Pets trimaps must use labels 1, 2, and 3")
+        return np.where(mask == 3, 255, mask == 1).astype(np.uint8)
+    if dataset not in ('voc', 'ade20k'):
+        raise ValueError("dataset must be 'voc', 'ade20k', or 'pets'")
+    if class_ids is None:
+        raise ValueError("Supply one or more original target class IDs")
+    class_ids = tuple(class_ids)
+    if not class_ids or any(isinstance(v, (bool, np.bool_)) or
+                            not isinstance(v, (int, np.integer)) for v in class_ids):
+        raise ValueError("Target class IDs must be a nonempty list of integers")
+    upper = 150 if dataset == 'ade20k' else 20
+    if any(not 1 <= v <= upper for v in class_ids):
+        raise ValueError(f"{dataset} target class IDs must be between 1 and {upper}")
+    if not set(np.unique(mask)) <= set(range(upper + 1)) | {255}:
+        raise ValueError(f"Input contains labels outside the original {dataset} ID convention")
+    ignore = (mask == 255) | ((mask == 0) if dataset == 'ade20k' else False)
+    return np.where(ignore, 255, np.isin(mask, class_ids)).astype(np.uint8)
+
+
 def patch_fractions(mask, patch_grid=14, canvas_size=224):
+    patch_grid = _positive_integer(patch_grid, "patch_grid")
+    canvas_size = _positive_integer(canvas_size, "canvas_size")
     if canvas_size % patch_grid:
         raise ValueError("Canvas must divide exactly into the patch grid")
     resized = prepare_mask(mask, canvas_size)
@@ -46,6 +84,8 @@ def patch_fractions(mask, patch_grid=14, canvas_size=224):
 
 def source_balanced_centers(patches, masks, patch_grid=14, canvas_size=224):
     """Equal source weight after normalizing each masked region mean."""
+    patch_grid = _positive_integer(patch_grid, "patch_grid")
+    canvas_size = _positive_integer(canvas_size, "canvas_size")
     patches, masks = list(patches), list(masks)
     if not patches or len(patches) != len(masks):
         raise ValueError("Provide equally many nonempty support features and masks")
@@ -53,7 +93,7 @@ def source_balanced_centers(patches, masks, patch_grid=14, canvas_size=224):
     embedding_dim = None
     for patch, mask in zip(patches, masks):
         patch = np.asarray(patch, np.float32)
-        if patch.ndim != 2 or patch.shape[0] != patch_grid ** 2:
+        if patch.ndim != 2 or patch.shape[0] != patch_grid ** 2 or patch.shape[1] == 0:
             raise ValueError("Support features must have shape [patch_grid**2, dimension]")
         if embedding_dim is None:
             embedding_dim = patch.shape[1]
@@ -64,11 +104,22 @@ def source_balanced_centers(patches, masks, patch_grid=14, canvas_size=224):
             if weight.sum() <= 0:
                 raise ValueError("Each support must retain known foreground and background")
             source[region].append(normalize((patch * weight[:, None]).sum(0) / weight.sum()))
-    return {region: normalized_centers([normalize(np.mean(values, axis=0))])
-            for region, values in source.items()}
+    centers = {}
+    for region, values in source.items():
+        mean = np.mean(values, axis=0)
+        # Keep both historical normalizations for ordinary inputs. Below the
+        # stabilizer, near-cancelled directions have no reliable unit direction.
+        norm = float(np.linalg.norm(mean))
+        if not np.isfinite(norm) or norm < 1e-12:
+            raise ValueError(f"Degenerate {region} class mean: norm must be at least 1e-12")
+        centers[region] = normalized_centers([normalize(mean)])
+    return centers
 
 
 def crop_boxes(canvas_size=224, window_size=112, stride=56):
+    canvas_size = _positive_integer(canvas_size, "canvas_size")
+    window_size = _positive_integer(window_size, "window_size")
+    stride = _positive_integer(stride, "stride")
     if not 0 < window_size <= canvas_size or stride <= 0:
         raise ValueError("Invalid canvas, window, or stride")
     positions = list(range(0, canvas_size - window_size + 1, stride))
@@ -132,9 +183,12 @@ def replay(raw_scores, boxes=None, canvas_size=224, interpolation='bilinear',
     views. A global input requires one full-canvas box explicitly. Global maps
     use their direct interpolation, without a redundant weight multiply/divide.
     """
+    _validate_fusion(fusion)
+    canvas_size = _positive_integer(canvas_size, "canvas_size")
     raw = np.asarray(raw_scores, np.float32)
     boxes = crop_boxes(canvas_size) if boxes is None else list(boxes)
-    if raw.ndim < 3 or raw.shape[-3] != len(boxes) or not np.isfinite(raw).all():
+    boxes = _validated_boxes(boxes, canvas_size)
+    if raw.ndim < 3 or not raw.size or raw.shape[-3] != len(boxes) or not np.isfinite(raw).all():
         raise ValueError('Raw scores must be finite (...,views,grid,grid) matching boxes')
     if raw.shape[-2] != raw.shape[-1] or interpolation not in ('bilinear','nearest'):
         raise ValueError('Use square score grids and bilinear or nearest interpolation')

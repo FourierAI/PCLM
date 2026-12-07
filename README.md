@@ -43,7 +43,9 @@ Create `supports.json`; image and mask paths are relative to that file:
 
 Each image and mask must have matching original dimensions. Masks use
 **0 = background, 1 = foreground, 255 = ignored**. For a semantic class-index
-mask, add `"class_id": 9` (for example) to its support record. The configured
+mask with VOC conventions (0 = background and 255 = ignore), add
+`"class_id": 9` (for example) to its support record. ADE20K and Pets masks
+require the conversion below first; omit `class_id` after conversion. The configured
 paper setting uses five supports; the command accepts any positive count.
 Every support must retain foreground and background after nearest resizing.
 
@@ -78,7 +80,9 @@ python -m pclm evaluate \
 
 Evaluation uses nearest mask resizing, excludes ignored pixels, and uses
 threshold-grouped average precision, independently checked against scikit-learn, so equal-score pixels are
-handled together. For a semantic mask, supply `--class-id`. To evaluate a set,
+handled together. `--class-id` is only for single-target semantic masks with
+VOC conventions (0 = background and 255 = ignore). It does not infer a dataset,
+remap ADE20K void labels, or merge multiple target IDs. To evaluate a set,
 use `--manifest queries.json` with this structure:
 
 ```json
@@ -93,9 +97,52 @@ use `--manifest queries.json` with this structure:
 Paths are relative to the manifest. Each record may include `class_id`.
 The report contains per-query AP, exact uniform-tie pointing (`P_U`), zero-threshold
 foreground IoU (`IoU0`, score >= 0), and first-maximum pointing (`P_first`). It
-also reports arithmetic mean AP in fraction and percentage units. Benchmark support-bank averaging, dataset mappings, and
-bootstrap confidence intervals belong to the experiment protocol and are not
-computed by this single-bank evaluator.
+also reports arithmetic mean AP in fraction and percentage units. The two
+foreground fractions have distinct denominators: `foreground_fraction_known`
+excludes ignored pixels, while `foreground_fraction_canvas` divides by all
+224 × 224 canvas pixels. The paper's small-target category-union criterion uses
+`foreground_fraction_canvas < 0.05`.
+
+This command evaluates a single support bank. See [benchmark tools and coverage](benchmarks/README.md)
+for the separate bank aggregation, statistical analysis, and experiment metadata.
+These routines do not automatically reconstruct missing benchmark inputs.
+
+## Dataset-specific mask conversion
+
+The inference and evaluation commands consume **0 = background, 1 = target,
+255 = ignored**. Convert original annotations before using them; the converter
+preserves the original image size, and the other commands subsequently use
+nearest resizing to 224 × 224.
+
+```bash
+# VOC single-class mask: retain original 255 as ignore and 0 as background.
+python -m pclm convert-mask --dataset voc --class-ids 9 \
+  --input voc_class_indices.png --output chair_mask.png
+# ADE20K original indexed PNG: 0 is void, person is ID 13.
+python -m pclm convert-mask --dataset ade20k --class-ids 13 \
+  --input ade_class_indices.png --output person_mask.png
+# The paper's ADE20K tvmonitor category is the union of these original IDs.
+python -m pclm convert-mask --dataset ade20k --class-ids 90 142 144 \
+  --input ade_class_indices.png --output tvmonitor_mask.png
+# Oxford-IIIT Pets original trimap: 1=pet, 2=background, 3=ignored boundary.
+python -m pclm convert-mask --dataset pets \
+  --input pets_trimap.png --output pet_mask.png
+```
+
+Do **not** pass `--class-id` again when evaluating these canonical masks.
+ADE20K target IDs use the original 1–150 annotation convention; a preprocessed
+0–149 training-label array must first be restored to the original IDs. The
+converter cannot identify a category mapping from a class name. Pets cat/dog
+query and support selection uses the annotation metadata; the trimap alone
+only identifies the foreground animal. COCO evaluation requires annotation-level unions of all stored target-category
+segmentations with positive area, **including crowd annotations**; other pixels
+are background and there are no ignore pixels. The separate native-area strata
+use only non-crowd instance areas and do not change those evaluation masks.
+This PNG label converter does not construct COCO annotation unions. The paper's CUB provider masks are binarized at intensity >=128 (foreground 1,
+otherwise background 0). For a 0/255 binary provider mask, this maps foreground
+255 to 1; passing it unchanged would incorrectly mark foreground as ignored. Dataset selection and official annotation resources
+are described in [benchmark tools and coverage](benchmarks/README.md).
+
 
 ## Numerical protocol
 
@@ -109,6 +156,11 @@ computed by this single-bank evaluator.
   (256 for ViT-B/16). Ignored pixels contribute to neither numerator, so the two
   weights can sum to less than one. The two region means are normalized
   per support, averaged equally across supports, and normalized again.
+  To preserve archived FP32 results, the implementation retains its historical
+  second center-normalization pass. It rejects a class mean with norm below
+  `1e-12` (or a nonfinite norm) before this step, rather than assigning a unit
+  direction to a near-cancelled mean. Choose another valid support set when
+  this explicit `ValueError` is raised.
 - Queries first become a shared 224 × 224 canvas. Nine 112 × 112 windows at stride
   56 are independently resized and encoded. Their contrast scores receive
   no smoothing. PIL bilinear interpolation projects each raw score grid to its
@@ -130,7 +182,10 @@ projection boundaries and coverage, constant-score preservation, and AP ties.
 This is a standalone PCLM implementation extracted from the research code.
 Dataset images, annotations, trained weights, cached features, and historical
 benchmark arrays are separate resources. The release checks validate the
-numerical extraction; they do not constitute a new run of the paper benchmark.
+numerical extraction and input contracts; they do not constitute a new run of
+the paper benchmark. [benchmarks/README.md](benchmarks/README.md) maps the
+available utilities to the paper's experiment groups and states the remaining
+inputs and runners needed for full reproduction.
 The original PCLM code does not include an additional license grant. The
 included third-party CLIP code retains its MIT license in `pclm/_vendor/CLIP_LICENSE`.
 
@@ -175,7 +230,13 @@ global view into the nine-window map. The `global` ablation uses direct bilinear
 interpolation; it has no inter-window fusion. Fixed-grid Gaussian weights use
 `xi = 2*(j+0.5)/g - 1` and `exp(-(xi_x**2+xi_y**2)/(2*0.5**2))`; weights,
 products, and sequential window sums use FP32. `P_U` uses exact score ties, and
-all metrics exclude mask value 255.
+all metrics exclude mask value 255. Public readout inputs are checked with
+explicit `ValueError`, including under `python -O`: grids must be finite,
+footprints must match, and the windows must cover every canvas pixel. Only
+`fusion="gaussian"` and `fusion="mean"` are accepted. Sigma is used only when
+Gaussian fusion is actually applied; mean fusion and direct global
+interpolation do not require a Gaussian width. Evaluation requires at least
+one known foreground pixel; all-background and all-ignore masks are rejected.
 
 Version 0.3.1 updates the numerical default of the earlier implementation at
 `b092631c54a109568502dea9410cacda4dce16d9` to match the current method.

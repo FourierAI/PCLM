@@ -1,31 +1,39 @@
 {
   "status": "passed",
-  "version": "0.3.1",
-  "checked_utc": "2026-12-05T10:39:25.366426+00:00",
-  "scope": "Data-free validation of the source tree and a wheel built and installed from that tree.",
+  "version": "0.3.2",
+  "checked_utc": "2026-12-07T15:53:40.791155+00:00",
+  "scope": "Data-free source tests and installed-wheel tests; original-bank replay evidence is separately recorded. Benchmark utilities run from the source checkout.",
   "python": "3.12.13",
-  "build_tools": {
-    "setuptools": "75.8.2",
-    "wheel": "0.45.1"
-  },
   "unit_tests": {
-    "source": 17,
-    "installed_wheel": 17,
-    "precision_policy": 5
+    "source": 36,
+    "installed_wheel_core": 29,
+    "benchmark_tools": 7
   },
   "CLI_help": [
-    "root",
     "build-supports",
     "predict",
     "evaluate",
-    "replay"
+    "replay",
+    "convert-mask"
   ],
   "installed_CLI_help": true,
   "installed_package_bytes_equal_source": true,
   "packaged_configuration_and_third_party_license": true,
-  "canonical_readout_sha256": "b93d8169741c13782cdd37c20b9e29b378f46e76a2d107c961ddccda613eb130",
-  "built_wheel_sha256": "7d81d4787672258a16c42ae145bd4d7b51259d757da5b825c774b15b595b85df",
+  "baseline_commit": "1d4214553c968fec8156c08da3200946c9779690",
+  "byte_identical_valid_path_comparisons": 134,
+  "readout_sha256": "cb56563057dad2bb476c8e74469ee6d01861ffc9d0198e30e54bb3bcbf152804",
+  "built_wheel_sha256": "c9a963215795f979f284217567ad984d607d6e69dde6640d4b5598c16d46f95d",
   "checkpoint_loading_mocked_for_precision_policy_tests": true,
   "new_RGB_or_GPU_neural_forwards_run": false,
-  "full_benchmark_rerun": false
+  "full_benchmark_rerun": false,
+  "archived_replay": {
+    "queries": 5047,
+    "cohorts": 11,
+    "summary_rows": 220,
+    "CI_rows": 132,
+    "K20_support_slots": 2000,
+    "nested_K_slots": 3800,
+    "max_abs_error": 0.0,
+    "new_model_run": false
+  }
 }
