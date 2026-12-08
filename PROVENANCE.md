@@ -40,9 +40,26 @@ repository-root `vendor/clip` tokenizer and download helpers are no longer
 needed. The checkpoint is supplied locally and verified against the pinned
 SHA256. No additional license is granted for original PCLM code.
 
-`CHECKS.json` records data-free source and installed-package tests for this
-synchronization, including v0.3.2 FP32-path comparisons. `MANIFEST.sha256` covers all release files except
-itself. Research data remain scheduled for public release after publication.
+`CHECKS.json` records data-free source and installed-package tests for the
+v0.3.3 computational baseline (`f658a9ed933d06d338cc424817afedf1af7aeb07`),
+including v0.3.2 FP32-path comparisons, and `MANIFEST.sha256` covers packaged
+release files except itself. Later documentation-only updates on `main`
+synchronize public data-access links while leaving the v0.3.3 computational
+implementation and package version unchanged. Generated experimental data from
+this study (2026-12-08 data release; no DOI assigned)—including the three
+preserved original archives, `PCLM_Current_Patch_and_Figures_20261208.zip`,
+`Protocol_Manifests.zip`, `PCLM_Historical_Aggregates_20261208.zip`, 37
+separately enumerated archived prediction-grid ZIPs (`PCLM_Predictions_*.zip`),
+and top-level metadata and checksum files (`DATA_README.txt`,
+`ARCHIVE_INVENTORY.json`, `SHA256SUMS`, `TABLE_DATA_INDEX.json/csv`, and
+`FIGURE_DATA_INDEX.json`)—are publicly available in a Google Drive folder at
+<https://drive.google.com/drive/folders/1EzVuJEEiyz3izpwyUf-iLe6dOXIf7aD1>,
+including the 53-table data crosswalk `TABLE_DATA_INDEX.csv` in that folder.
+Original third-party benchmark images/annotations, CLIP weights, and unavailable
+feature caches remain external dependencies, availability of archived outputs
+does not add missing inference runners to the wheel, and `CHECKS.json` remains
+unchanged as a data-free code/install check rather than a new GPU or benchmark
+rerun.
 
 
 ## 2026-12-07 review corrections

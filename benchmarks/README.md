@@ -3,23 +3,49 @@
 Run these commands from the source checkout after installing the package's
 dependencies. `benchmarks/` is a source tool directory, not an installed console
 command. It contains executable support-order, aggregation, interval, and table
-export code. It does not contain research images, masks, query IDs, support IDs,
-cached scores, or result arrays. The study's generated research data remain
-scheduled for release after publication.
+export code; it does not bundle dataset files or archived experiment outputs.
+The study's generated experimental data (2026-12-08 data release; no DOI
+assigned; v0.3.3 computational baseline commit
+`f658a9ed933d06d338cc424817afedf1af7aeb07`)—including the three preserved
+original archives (`PCLM_Current_Results.zip`, `Additional_Readout_Results.zip`,
+and `PCLM_Completed_Experiments_20261205.zip`), the current table/figure/protocol
+addendum (`PCLM_Current_Patch_and_Figures_20261208.zip`), protocol manifests
+(`Protocol_Manifests.zip` with support IDs, development splits, exclusions,
+category mappings, COCO strata, and realized five-bank summaries), historical
+family aggregates (`PCLM_Historical_Aggregates_20261208.zip`), 37 separately
+enumerated archived prediction-grid ZIPs (`PCLM_Predictions_*.zip`), and
+top-level `DATA_README.txt`, `ARCHIVE_INVENTORY.json`, `ARCHIVES.json`,
+`restore_data.py`, `SHA256SUMS`, `TRANSPORT_SHA256SUMS`,
+`TABLE_DATA_INDEX.json/csv`, and `FIGURE_DATA_INDEX.json`—are publicly available
+in a Google Drive folder at
+<https://drive.google.com/drive/folders/1EzVuJEEiyz3izpwyUf-iLe6dOXIf7aD1>.
+Original third-party benchmark images and masks, CLIP and external baseline
+weights, and unavailable intermediate feature caches remain external
+dependencies; archived prediction grids are generated outputs rather than
+feature tensors or original dataset files.
 
 The core package runs the default ViT-B/16 RGB localization pipeline. These tools
 extend it from single-query metrics to explicit experiment tables. They do not
 implement the seven external baseline encoders, every ablation, the ViT-L/14
-extraction path, or GPU runtime profiling. Obtain official baseline code and
-weights independently and retain its identity/settings in the supplied metric
-file. `TABLE_COVERAGE.csv` lists the exact coverage and missing upstream stage
-for every main/supplement table. A statistical calculation being supported does
-not mean its model outputs have been reproduced from RGB.
+extraction path, or GPU runtime profiling, and availability of archived outputs
+does not add missing inference runners to the wheel. Obtain official baseline
+code and weights independently and retain their identity/settings in the
+supplied metric file. `TABLE_COVERAGE.csv` lists the exact computational
+coverage and missing upstream stage for every main/supplement table; it is
+separate from the 53-table data-source crosswalk `TABLE_DATA_INDEX.csv` in the
+[public Google Drive data folder](https://drive.google.com/drive/folders/1EzVuJEEiyz3izpwyUf-iLe6dOXIf7aD1).
+A statistical calculation being supported or an archived metric array being
+available does not mean its model outputs have been reproduced from RGB.
 
-The v0.3.3 index follows the 8 December manuscript: 11 main tables and 42
-supplementary tables. It includes the foreground-pooling and compact-readout
-main tables, plus the native-rescaling and full global-resolution supplementary
-tables. Their missing experiment runners remain explicit in the index.
+The v0.3.3 computational index follows the 8 December manuscript: 11 main tables
+and 42 supplementary tables. It includes the foreground-pooling and
+compact-readout main tables, plus the native-rescaling and full
+global-resolution supplementary tables. Their missing upstream experiment
+runners and stage boundaries remain explicit in `TABLE_COVERAGE.csv`, and
+historical or alternative readout archives (`Additional_Readout_Results.zip` and
+historical families in `PCLM_Historical_Aggregates_20261208.zip`) remain distinct
+from default PCLM results (unsmoothed bilinear reconstruction and normalized
+Gaussian fusion, `sigma=0.5`).
 
 ## 1. Canonical masks and fixed support orders
 
@@ -68,6 +94,15 @@ repeated, or non-nested prefixes. Resolve selected IDs to local image and
 canonical-mask paths in the core `build-supports` manifest; run it separately
 for each bank/class/K. The sampler does not infer dataset paths or download data.
 
+The released `Protocol_Manifests.zip` includes root-level `support_banks_K5.csv`
+with columns `seed,class_name,rank,image_id,mask_sha256` (500 rows covering
+ranks 1–5 and bank seeds 11, 23, 37, 53, and 71). Because
+`benchmarks.supports validate` expects `bank,class_name,K,rank,image_id`, do not
+pass the raw protocol CSV unchanged; map `seed` to `bank`, assign `K=5`, and
+retain `class_name`, `rank`, and `image_id` (leaving `mask_sha256` as provenance
+in the original manifest). No built-in CSV converter command is shipped for that
+reformatting step.
+
 ## 2. Per-query, per-bank metrics
 
 Create a long CSV with columns
@@ -75,6 +110,9 @@ Create a long CSV with columns
 columns: `P_first,AUROC,Dice0,IoU_oracle`). The core evaluator supplies
 `AP,P_U,IoU0,P_first`; additional metrics must come from a declared upstream
 evaluator. All metric values are finite **fractions in [0,1]**, not percentages.
+Do not pass aggregate percentage summary files from `Protocol_Manifests.zip`
+(such as `fixed_bank_primary_metrics.csv`) to `benchmarks.aggregate`; it
+requires fractional per-query records.
 There is one row per query/method/bank. Put an empty bank for deterministic text
 methods, once per query; do not replicate them over the five PCLM bank labels.
 For support methods, every query must have the same complete set of bank labels.
@@ -168,7 +206,10 @@ emulate those variants: it restarts the RNG per group and rejects nonfinite
 metrics. Its generic interface can aggregate compatible supplied experiment
 inputs, but is not an exact replay claim for every supplementary interval. Do
 not silently drop undefined metrics or replace a suite's sampling policy with
-this primary preset.
+this primary preset. Public access to archived experiment arrays does not change
+this boundary: reproducing a non-primary suite still requires that suite's exact
+query identities, reference directions, RNG policy, missing-value rule, and
+declared family size.
 
 ## 4. Adapter for primary archived arrays
 
@@ -180,13 +221,25 @@ The optional adapter reads an NPZ with:
 - `metrics,methods,seeds`: axis labels.
 
 The comparator order is `CLIP_Surgery,Grad_ECLIP,LeGrad_summed_grid,LeGrad_raw_native`.
-An optional strata NPZ must contain matching identity arrays in exactly the same
-order, plus `only_native_small,contains_native_medium_or_large` boolean vectors
-and/or `effective_area_fraction`. Missing strata are not guessed.
+In the public Google Drive data folder
+(<https://drive.google.com/drive/folders/1EzVuJEEiyz3izpwyUf-iLe6dOXIf7aD1>),
+the logical archive `PCLM_Current_Results.zip` contains the primary archive at
+`experiments/pclm_primary_upgrade_20261204/main_comparisons/metrics.npz`
+(5,047 queries, 5 bank seeds, 4 methods, 4 metrics). No standalone strata NPZ is
+included in `PCLM_Current_Results.zip`.
+
+Some large logical ZIP archives in that folder are stored as numbered binary
+parts; use `ARCHIVES.json` and `restore_data.py` per `DATA_README.txt` to
+reconstruct split logical ZIPs before unzipping the primary archive into
+`data/current_results`. After unpacking `PCLM_Current_Results.zip` into a local
+relative directory such as `data/current_results`, run the primary-cohort
+arithmetic replay from the complete source checkout (not an arbitrary
+installed-wheel directory), omitting `--strata`:
 
 ```bash
-python -m benchmarks.prepare_primary --input primary_metrics.npz \
-  --strata primary_strata.npz --output outputs/primary_inputs
+python -m benchmarks.prepare_primary \
+  --input data/current_results/experiments/pclm_primary_upgrade_20261204/main_comparisons/metrics.npz \
+  --output outputs/primary_inputs
 OPENBLAS_NUM_THREADS=1 python -m benchmarks.aggregate \
   --metrics outputs/primary_inputs/metrics.csv \
   --groups outputs/primary_inputs/groups.csv \
@@ -194,13 +247,26 @@ OPENBLAS_NUM_THREADS=1 python -m benchmarks.aggregate \
   --output outputs/primary_tables
 ```
 
+This no-strata replay yields four dataset groups plus VOC, COCO, and ADE20K
+canvas-area `<0.5%` groups, while COCO native-area strata, ADE20K valid-area
+strata, and all four S12 bins require separately aligned groups or metadata. An
+optional `--strata <path.npz>` file may be passed only when constructed from
+separately verified metadata (for example, `coco_native_strata.csv` in
+`Protocol_Manifests.zip` or ADE20K valid-area records) and joined on all three
+identity keys (`dataset`, `image_id`, `class_name`) in **identical query order**
+to the metrics NPZ, plus `only_native_small`, `contains_native_medium_or_large`
+boolean vectors and/or `effective_area_fraction`. Do not align COCO strata by
+row number alone; missing strata are not guessed.
+
 The adapter emits the correctly signed primary comparisons and family sizes.
 It exports AP, P_U, and IoU0 interval records present in the primary archive;
 some stratum tables display only AP or P_U. Extra IoU0 records remain auxiliary
 diagnostics, not additional manuscript claims or cross-method calibration.
 It accepts only the fixed positive <5% canvas cohort. It does not select cohort
-membership using scores and does not alter any saved method result. The actual
-research archives are not bundled with this code.
+membership using scores and does not alter any saved method result. The data
+archives are not bundled inside the Python package; obtain them separately from
+the public Google Drive data folder
+(<https://drive.google.com/drive/folders/1EzVuJEEiyz3izpwyUf-iLe6dOXIf7aD1>).
 
 ## Verification scope
 

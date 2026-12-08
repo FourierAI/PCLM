@@ -104,8 +104,14 @@ excludes ignored pixels, while `foreground_fraction_canvas` divides by all
 `foreground_fraction_canvas < 0.05`.
 
 This command evaluates a single support bank. See [benchmark tools and coverage](benchmarks/README.md)
-for the separate bank aggregation, statistical analysis, and experiment metadata.
-These routines do not automatically reconstruct missing benchmark inputs.
+for the separate bank aggregation, statistical analysis, and experiment metadata,
+[benchmarks/TABLE_COVERAGE.csv](benchmarks/TABLE_COVERAGE.csv) for per-table
+computational stage support, and `TABLE_DATA_INDEX.csv` in the
+[public Google Drive data folder](https://drive.google.com/drive/folders/1EzVuJEEiyz3izpwyUf-iLe6dOXIf7aD1)
+for table-to-file provenance.
+These routines do not automatically reconstruct missing benchmark inputs, ship
+all external benchmark runners in the wheel, or replay every historical
+confidence interval through the primary preset.
 
 ## Dataset-specific mask conversion
 
@@ -180,13 +186,24 @@ projection boundaries and coverage, constant-score preservation, and AP ties.
 ## Package scope
 
 This is a standalone PCLM implementation extracted from the research code.
-Dataset images, annotations, trained weights, cached features, and historical
-benchmark arrays are separate resources. The release checks validate the
+The Python package does not bundle dataset assets or archived experiment outputs.
+Generated experimental outputs from this study—including per-query and per-bank
+metrics, bootstrap statistical outputs, experiment configurations,
+`Protocol_Manifests.zip`, figure-derived outputs, and separately packaged
+archived prediction grids—are publicly available in a Google Drive folder
+(2026-12-08 data release; v0.3.3 computational baseline commit
+`f658a9ed933d06d338cc424817afedf1af7aeb07`) at
+<https://drive.google.com/drive/folders/1EzVuJEEiyz3izpwyUf-iLe6dOXIf7aD1>. Original
+third-party benchmark images and annotations, OpenAI CLIP model weights, and
+unavailable intermediate feature caches remain external dependencies not
+redistributed here; archived prediction grids are generated study outputs rather
+than feature tensors or original images/masks. The release checks validate the
 numerical extraction and input contracts; they do not constitute a new run of
 the paper benchmark. [benchmarks/README.md](benchmarks/README.md) maps the
 available utilities to the paper's experiment groups and states the remaining
 inputs and runners needed for full reproduction.
-The original PCLM code does not include an additional license grant. The
+The original PCLM code does not include an additional license grant (public
+access to data files does not grant an additional code license). The
 included third-party CLIP code retains its MIT license in `pclm/_vendor/CLIP_LICENSE`.
 
 ## Python API and cache replay
@@ -247,6 +264,37 @@ Version 0.3.1 updates the numerical default of the earlier implementation at
 `PROVENANCE.md` identifies the retained code and canonical readout;
 `CHECKS.json` records the source and installed-package checks.
 
+### Primary archive arithmetic replay
+
+Some large logical ZIP archives in the public Google Drive data folder
+(<https://drive.google.com/drive/folders/1EzVuJEEiyz3izpwyUf-iLe6dOXIf7aD1>)
+are stored as numbered binary parts; use `ARCHIVES.json` and `restore_data.py`
+per `DATA_README.txt` to reconstruct split logical ZIPs before unzipping the
+primary archive into `data/current_results`. After unpacking
+`PCLM_Current_Results.zip` into a local relative directory such as
+`data/current_results`, run the primary-cohort arithmetic replay from the
+complete source checkout (not an arbitrary installed-wheel directory):
+
+```bash
+python -m benchmarks.prepare_primary \
+  --input data/current_results/experiments/pclm_primary_upgrade_20261204/main_comparisons/metrics.npz \
+  --output outputs/primary_inputs
+OPENBLAS_NUM_THREADS=1 python -m benchmarks.aggregate \
+  --metrics outputs/primary_inputs/metrics.csv \
+  --groups outputs/primary_inputs/groups.csv \
+  --comparisons outputs/primary_inputs/comparisons.json \
+  --output outputs/primary_tables
+```
+
+This no-strata example yields four dataset groups plus VOC, COCO, and ADE20K
+canvas-area `<0.5%` groups, while COCO native-area strata, ADE20K valid-area
+strata, and all four S12 bins require separately aligned groups or metadata.
+It intentionally omits `--strata` because `PCLM_Current_Results.zip` does not
+include a standalone strata NPZ; any separately prepared strata file must carry
+matching `dataset`, `image_id`, and `class_name` arrays in identical query
+order. See [benchmarks/README.md](benchmarks/README.md) for schema details,
+protocol CSV mappings, and replay boundaries.
+
 
 ## v0.3.1 precision policy and validation scope
 
@@ -271,14 +319,41 @@ Fitted centers and CLI centers were already FP32; their arithmetic is unchanged.
 Per-support epsilon normalization and the final class-mean rejection policy are
 unchanged. `CHECKS.json` records regression comparisons with v0.3.2.
 
-The benchmark coverage index now follows the 8 December manuscript's 11 main
-tables and 42 supplementary tables. Supplementary Table S12 contains PCLM
-relative-canvas-area bins and needs explicit area-bin groups; the primary
-comparison adapter does not construct all four bins. The index distinguishes
-available calculations from missing experiment runners and inputs.
+The computational coverage index in
+[benchmarks/TABLE_COVERAGE.csv](benchmarks/TABLE_COVERAGE.csv) follows the
+8 December manuscript's 11 main tables and 42 supplementary tables.
+Supplementary Table S12 contains PCLM relative-canvas-area bins and needs
+explicit area-bin groups; the primary comparison adapter does not construct all
+four bins. `TABLE_COVERAGE.csv` distinguishes available calculations from
+missing experiment runners and upstream inputs; it is separate from the
+53-table data-source crosswalk `TABLE_DATA_INDEX.csv` in the
+[public Google Drive data folder](https://drive.google.com/drive/folders/1EzVuJEEiyz3izpwyUf-iLe6dOXIf7aD1).
+Availability of archived outputs does not add missing inference runners to the
+wheel or imply that every historical confidence interval is reproduced by the
+primary replay preset.
 
 ## Data availability
 
-The research data generated in this study will be made publicly available after
-publication. Obtain third-party benchmark images and annotations from their
-official dataset providers. Model checkpoints are loaded from a local path.
+The study's generated experimental data (2026-12-08 data release; no DOI
+assigned; v0.3.3 computational baseline commit
+`f658a9ed933d06d338cc424817afedf1af7aeb07`) are publicly available in a Google
+Drive folder at
+<https://drive.google.com/drive/folders/1EzVuJEEiyz3izpwyUf-iLe6dOXIf7aD1>.
+Logical archives distributed in that folder include the three preserved original
+archives (`PCLM_Current_Results.zip`, `Additional_Readout_Results.zip`, and
+`PCLM_Completed_Experiments_20261205.zip`), the current table/figure/protocol
+addendum (`PCLM_Current_Patch_and_Figures_20261208.zip`), protocol manifests
+(`Protocol_Manifests.zip`), historical family aggregates
+(`PCLM_Historical_Aggregates_20261208.zip`), and 37 separately enumerated
+prediction archives (`PCLM_Predictions_*.zip`), alongside top-level
+`DATA_README.txt`, `ARCHIVE_INVENTORY.json`, `ARCHIVES.json`, `restore_data.py`,
+`SHA256SUMS`, `TRANSPORT_SHA256SUMS`, `TABLE_DATA_INDEX.json`,
+`TABLE_DATA_INDEX.csv`, and `FIGURE_DATA_INDEX.json` mapping all 53 tables and
+seven figures. Default PCLM results (unsmoothed bilinear score reconstruction
+and normalized Gaussian fusion, `sigma=0.5`) remain clearly distinguished from
+historical and alternative readouts. Archived prediction grids are generated
+study outputs rather than intermediate feature tensors or source datasets, and
+do not supply every heatmap or a complete feature cache. Obtain original
+third-party benchmark images and annotations (PASCAL VOC, COCO, ADE20K,
+Oxford-IIIT Pets, and CUB-200-2011) from their official dataset providers, and
+load OpenAI CLIP model checkpoints from a local path.
