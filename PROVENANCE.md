@@ -1,9 +1,18 @@
 # Implementation provenance
 
-Version 0.3.2 incorporates the 2026-12-07 review corrections.
-It builds on commit `1d4214553c968fec8156c08da3200946c9779690`, retaining
+Version 0.3.3 incorporates the 2026-12-08 code-review corrections.
+It builds on verified v0.3.2 commit `79fae94c13f72b90a200ce7f1cb8636ada0322b2`, retaining
 source-balanced prototype fitting and the two FP32 foreground/background dot
 products.
+
+The current revision converts explicitly supplied external centers to FP32
+before scoring, then checks shape and finiteness. It accepts real arrays or
+nested lists and rejects invalid inputs with `ValueError`. Fitted/CLI FP32
+centers retain the existing operation order and outputs. Per-support epsilon
+normalization and the final class-mean rejection policy are unchanged.
+The table coverage index is synchronized with all 11 main and 42 supplementary
+tables in the 8 December manuscript; S12's four relative-area bins require
+explicit group construction rather than the primary-comparison adapter.
 
 The default readout uses no patch-grid smoothing, PIL bilinear score
 reconstruction, and normalized fixed Gaussian fusion with sigma 0.5.
@@ -32,7 +41,7 @@ needed. The checkpoint is supplied locally and verified against the pinned
 SHA256. No additional license is granted for original PCLM code.
 
 `CHECKS.json` records data-free source and installed-package tests for this
-synchronization. `MANIFEST.sha256` covers all current tracked files except
+synchronization, including v0.3.2 FP32-path comparisons. `MANIFEST.sha256` covers all release files except
 itself. Research data remain scheduled for public release after publication.
 
 
@@ -56,7 +65,7 @@ itself. Research data remain scheduled for public release after publication.
   supplied protocol metadata, and inputs still required. No generated benchmark
   results, original dataset images, or new license grant are added by these fixes.
 
-Regression checks compare normal numerical paths against the verified public
+The 2026-12-07 regression checks compared normal numerical paths against the verified public
 commit `1d4214553c968fec8156c08da3200946c9779690`; `CHECKS.json` records the final
-source and installed-package results. These are data-free correctness checks,
+source and installed-package results for the current revision. These are data-free correctness checks,
 not a rerun of the neural encoder or paper's full experiments.

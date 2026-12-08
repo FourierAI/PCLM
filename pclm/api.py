@@ -48,7 +48,11 @@ class PCLM:
         return self.fit([self._encode([im])[0] for im in images],masks)
 
     def localize(self, query_patches, centers=None, boxes=None):
-        """Localize from exactly nine local token grids; no implicit view slicing."""
+        """Localize from nine local token grids, or explicitly supplied view boxes.
+
+        External fg/bg centers must each have shape [1, dimension]. Real array-like
+        inputs are converted to FP32 before scoring, without renormalization.
+        """
         centers=self.centers if centers is None else centers
         if centers is None:raise ValueError('Call fit or supply centers')
         cfg=self.config;boxes=crop_boxes(cfg['canvas_size'],cfg['window_size'],cfg['window_stride']) if boxes is None else boxes

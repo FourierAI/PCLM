@@ -157,14 +157,26 @@ def heatmap(patches, centers, boxes, patch_grid=14, canvas_size=224, smoothing=0
     patches = np.asarray(patches, np.float32)
     if patches.ndim != 3 or patches.shape[:2] != (len(boxes), patch_grid ** 2):
         raise ValueError("Query features must have shape [views, patch_grid**2, dimension]")
+    prepared_centers = {}
     for region in ("fg", "bg"):
-        if np.asarray(centers[region]).shape != (1, patches.shape[-1]):
+        try:
+            value = centers[region]
+            if np.iscomplexobj(value):
+                raise ValueError("Complex centers are not supported")
+            with np.errstate(over='ignore', invalid='ignore'):
+                center = np.asarray(value, dtype=np.float32)
+        except (KeyError, TypeError, ValueError, OverflowError) as error:
+            raise ValueError(f"The {region} center must be a real FP32-convertible array") from error
+        if center.shape != (1, patches.shape[-1]):
             raise ValueError("Exactly one foreground and one background center are required")
+        if not np.isfinite(center).all():
+            raise ValueError(f"The {region} center must be finite after FP32 conversion")
+        prepared_centers[region] = center
     if smoothing < 0 or (smoothing and smoothing % 2 != 1):
         raise ValueError("Use smoothing=0 for none, or a positive odd width for an ablation")
     # Keep two dot products: reassociating z @ (fg-bg) can change tied FP32 scores.
-    raw = ((patches @ centers["fg"].T).max(-1)
-           - (patches @ centers["bg"].T).max(-1))
+    raw = ((patches @ prepared_centers["fg"].T).max(-1)
+           - (patches @ prepared_centers["bg"].T).max(-1))
     score = np.asarray(raw, np.float32).reshape(len(boxes), patch_grid, patch_grid)
     if smoothing > 1:
         score = uniform_filter(score, size=(1, smoothing, smoothing), mode="nearest")

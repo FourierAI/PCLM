@@ -16,6 +16,11 @@ file. `TABLE_COVERAGE.csv` lists the exact coverage and missing upstream stage
 for every main/supplement table. A statistical calculation being supported does
 not mean its model outputs have been reproduced from RGB.
 
+The v0.3.3 index follows the 8 December manuscript: 11 main tables and 42
+supplementary tables. It includes the foreground-pooling and compact-readout
+main tables, plus the native-rescaling and full global-resolution supplementary
+tables. Their missing experiment runners remain explicit in the index.
+
 ## 1. Canonical masks and fixed support orders
 
 Use `python -m pclm convert-mask --help` for VOC semantic, ADE20K semantic,
@@ -85,6 +90,16 @@ For the main comparison, primary groups contain all fixed small queries for each
 dataset, and tiny groups use canvas area <0.5%. The optional COCO native groups
 partition the same COCO queries by non-crowd instance annotation area, not bounding
 box area. ADE20K valid-area groups use foreground divided by nonignored area.
+
+Supplementary Table S12 (`table04_full.tex`) instead contains PCLM-only results
+in four relative-canvas-area bins: `<0.5%`, `[0.5,1)%`, `[1,2)%`, and `[2,5)%`.
+Construct these dataset/area-bin groups explicitly from the saved canvas
+foreground fraction, retaining only the fixed positive `<5%` cohort; the first
+bin is `0 < area_fraction < 0.005`, followed by `[0.005,0.01)`, `[0.01,0.02)`,
+and `[0.02,0.05)`. Use the generic aggregation command with an empty comparison
+list (`[]`) for the table's descriptive means. `prepare_primary` does not emit
+the latter three bins. The matched tiny/native comparator table is main Table
+VII, and is a separate primary-adapter calculation.
 
 ## 3. Explicit paired contrasts and multiplicity
 

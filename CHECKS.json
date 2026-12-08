@@ -1,13 +1,14 @@
 {
   "status": "passed",
-  "version": "0.3.2",
-  "checked_utc": "2026-12-07T15:53:40.791155+00:00",
-  "scope": "Data-free source tests and installed-wheel tests; original-bank replay evidence is separately recorded. Benchmark utilities run from the source checkout.",
+  "version": "0.3.3",
+  "checked_utc": "2026-12-08T12:10:41.971752+00:00",
+  "scope": "Data-free source and installed-wheel tests; v0.3.2 FP32-path regression comparisons; current 11+42 table coverage audit. No new encoder or full benchmark run.",
   "python": "3.12.13",
   "unit_tests": {
-    "source": 36,
-    "installed_wheel_core": 29,
-    "benchmark_tools": 7
+    "source": 40,
+    "installed_wheel_core": 33,
+    "benchmark_tools": 7,
+    "external_center_contract": 4
   },
   "CLI_help": [
     "build-supports",
@@ -19,14 +20,25 @@
   "installed_CLI_help": true,
   "installed_package_bytes_equal_source": true,
   "packaged_configuration_and_third_party_license": true,
-  "baseline_commit": "1d4214553c968fec8156c08da3200946c9779690",
-  "byte_identical_valid_path_comparisons": 134,
+  "baseline_commit": "79fae94c13f72b90a200ce7f1cb8636ada0322b2",
+  "byte_identical_valid_FP32_path_comparisons": 212,
+  "valid_FP32_path_max_abs_error": 0.0,
+  "external_centers_converted_to_FP32_before_scoring": true,
+  "per_support_epsilon_semantics_unchanged": true,
+  "table_coverage": {
+    "main": 11,
+    "supplement": 42,
+    "S12": "PCLM relative-area bins; explicit group construction required"
+  },
   "readout_sha256": "cb56563057dad2bb476c8e74469ee6d01861ffc9d0198e30e54bb3bcbf152804",
-  "built_wheel_sha256": "c9a963215795f979f284217567ad984d607d6e69dde6640d4b5598c16d46f95d",
+  "built_wheel_sha256": "11009fbe857a7fd349a99fe761a6c4a3ca6140a152ccb8ae5ca46e79cf458afb",
   "checkpoint_loading_mocked_for_precision_policy_tests": true,
   "new_RGB_or_GPU_neural_forwards_run": false,
   "full_benchmark_rerun": false,
-  "archived_replay": {
+  "prior_release_archived_replay": {
+    "source_version": "0.3.2",
+    "rerun_for_v0_3_3": false,
+    "scope": "Historical evidence retained from the preceding release; not a new claim of independent benchmark reproduction.",
     "queries": 5047,
     "cohorts": 11,
     "summary_rows": 220,

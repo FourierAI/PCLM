@@ -192,7 +192,11 @@ included third-party CLIP code retains its MIT license in `pclm/_vendor/CLIP_LIC
 ## Python API and cache replay
 
 Feature-level inference needs no checkpoint or original workspace. It casts
-inputs to FP32 without renormalizing descriptors or applying an FP16 roundtrip.
+inputs, including explicitly supplied foreground/background centers, to FP32
+before scoring without renormalizing descriptors or applying an FP16 roundtrip.
+External centers may be real numeric arrays or nested lists; each region must
+have shape `[1, dimension]` and remain finite after FP32 conversion. Invalid
+centers raise `ValueError`. Conversion does not modify the caller's inputs.
 For the archived experimental arithmetic, pass descriptors already converted
 from FP32 to FP16 and back to FP32, without renormalizing after reload; the RGB
 entry points perform this conversion automatically:
@@ -258,6 +262,20 @@ use NumPy and do not change Torch backend settings.
 Version 0.3.1 changes this precision-policy plumbing and no score, prototype,
 interpolation, weighting, or metric formula. The current source and installed-package checks are recorded in `CHECKS.json`.
 Earlier implementation history remains available through Git commits.
+
+## v0.3.3 API precision and table coverage
+
+Version 0.3.3 applies the declared FP32 scoring policy to explicitly supplied
+centers before the two dot products, including FP64 arrays and nested lists.
+Fitted centers and CLI centers were already FP32; their arithmetic is unchanged.
+Per-support epsilon normalization and the final class-mean rejection policy are
+unchanged. `CHECKS.json` records regression comparisons with v0.3.2.
+
+The benchmark coverage index now follows the 8 December manuscript's 11 main
+tables and 42 supplementary tables. Supplementary Table S12 contains PCLM
+relative-canvas-area bins and needs explicit area-bin groups; the primary
+comparison adapter does not construct all four bins. The index distinguishes
+available calculations from missing experiment runners and inputs.
 
 ## Data availability
 
