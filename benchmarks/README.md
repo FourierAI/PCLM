@@ -32,16 +32,19 @@ does not add missing inference runners to the wheel. Obtain official baseline
 code and weights independently and retain their identity/settings in the
 supplied metric file. `TABLE_COVERAGE.csv` lists the exact computational
 coverage and missing upstream stage for every main/supplement table; it is
-separate from the 53-table data-source crosswalk `TABLE_DATA_INDEX.csv` in the
+separate from the current 51-table data-source index `TABLE_DATA_INDEX.csv` in the
 [public Google Drive data folder](https://drive.google.com/drive/folders/1EzVuJEEiyz3izpwyUf-iLe6dOXIf7aD1).
 A statistical calculation being supported or an archived metric array being
 available does not mean its model outputs have been reproduced from RGB.
 
-The v0.3.3 computational index follows the 8 December manuscript: 11 main tables
-and 42 supplementary tables. It includes the foreground-pooling and
-compact-readout main tables, plus the native-rescaling and full
-global-resolution supplementary tables. Their missing upstream experiment
-runners and stage boundaries remain explicit in `TABLE_COVERAGE.csv`, and
+The v0.3.4 computational index follows the revised 9 December manuscript:
+11 main tables and 40 supplementary tables. The unchanged historical 53-table
+index is retained in `historical/TABLE_COVERAGE_20261208.csv`. The separate
+`PCLM_Manuscript_Index_Revision_20261209.zip` contains current source snapshots
+and `TABLE_CROSSWALK.json/csv`, relating the original table identities to the
+revised display. This one index ZIP supplements the 46 unchanged original
+archives; their bytes and internal READMEs are preserved. Missing upstream
+experiment runners and stage boundaries remain explicit in `TABLE_COVERAGE.csv`, and
 historical or alternative readout archives (`Additional_Readout_Results.zip` and
 historical families in `PCLM_Historical_Aggregates_20261208.zip`) remain distinct
 from default PCLM results (unsmoothed bilinear reconstruction and normalized
@@ -181,6 +184,9 @@ OPENBLAS_NUM_THREADS=1 python -m benchmarks.aggregate \
 
 Outputs are `summary_percent.csv`, `paired_ci.csv`, `summary.tex`,
 `paired_ci.tex`, and `receipt.json` (input SHA256 hashes, settings, NumPy version).
+With an empty comparison list (`[]`), `paired_ci.csv` contains its fixed header
+and no data rows, including when the output directory contains an earlier run.
+The empty CSV agrees with the empty interval table and `paired_rows: 0` receipt.
 The LaTeX files are neutral tabular exports, without automatic bolding across
 different comparison protocols. The manuscript's composed table layout is not
 regenerated automatically.
@@ -229,8 +235,10 @@ the logical archive `PCLM_Current_Results.zip` contains the primary archive at
 included in `PCLM_Current_Results.zip`.
 
 Some large logical ZIP archives in that folder are stored as numbered binary
-parts; use `ARCHIVES.json` and `restore_data.py` per `DATA_README.txt` to
-reconstruct split logical ZIPs before unzipping the primary archive into
+parts, including adaptive 16 MiB segments such as `.part001.seg001` or
+`.zip.seg001`; use `ARCHIVES.json` and `restore_data.py` per `DATA_README.txt`
+to reconstruct them in manifest order, not filename order. Reconstruct split
+logical ZIPs before unzipping the primary archive into
 `data/current_results`. After unpacking `PCLM_Current_Results.zip` into a local
 relative directory such as `data/current_results`, run the primary-cohort
 arithmetic replay from the complete source checkout (not an arbitrary

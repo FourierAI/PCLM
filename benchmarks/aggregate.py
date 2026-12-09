@@ -10,6 +10,9 @@ from .statistics import bank_summary, paired_intervals
 
 KEY = ("dataset", "image_id", "class_name")
 METRIC_FIELDS = ("AP", "P_U", "IoU0", "P_first", "AUROC", "Dice0", "IoU_oracle")
+PAIRED_CI_FIELDS = ("group", "queries", "parents", "reference", "comparator", "metric",
+                    "delta_pp", "CI95_lo_pp", "CI95_hi_pp", "family_tests",
+                    "adjusted_coverage_percent", "adjusted_CI_lo_pp", "adjusted_CI_hi_pp")
 
 
 def read_csv(path):
@@ -20,11 +23,11 @@ def read_csv(path):
         return list(reader)
 
 
-def write_csv(path, records):
-    if not records:
+def write_csv(path, records, fieldnames=None):
+    if not records and fieldnames is None:
         return
     with Path(path).open("w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=list(records[0]))
+        writer = csv.DictWriter(f, fieldnames=list(records[0]) if fieldnames is None else fieldnames)
         writer.writeheader()
         writer.writerows(records)
 
@@ -138,7 +141,8 @@ def summarize(metric_path, group_path, comparison_path, output, *, draws=10000, 
     output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     write_csv(output / "summary_percent.csv", summary)
-    write_csv(output / "paired_ci.csv", intervals)
+    # Write the schema even with no comparisons, replacing any previous results.
+    write_csv(output / "paired_ci.csv", intervals, fieldnames=PAIRED_CI_FIELDS)
     export_tables(summary, intervals, output)
     receipt = dict(draws=draws, seed=seed, input_sha256={str(Path(p).name):
         hashlib.sha256(Path(p).read_bytes()).hexdigest() for p in [metric_path, group_path, comparison_path]},

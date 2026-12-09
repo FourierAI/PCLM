@@ -1,51 +1,138 @@
 {
   "status": "passed",
-  "version": "0.3.3",
-  "checked_utc": "2026-12-08T12:10:41.971752+00:00",
-  "scope": "Data-free source and installed-wheel tests; v0.3.2 FP32-path regression comparisons; current 11+42 table coverage audit. No new encoder or full benchmark run.",
+  "version": "0.3.4",
+  "checked_utc": "2026-12-09T05:23:45.263782+00:00",
+  "scope": "Targeted empty-comparison CSV-output regression, existing benchmark/statistics tools, nonempty-output byte comparison, and offline wheel/install smoke checks. No new core test-suite, encoder, GPU, or full-benchmark run.",
+  "baseline_public_commit": "423e8248fbc12fdb5c66a5dca79d1dade4a89527",
   "python": "3.12.13",
-  "unit_tests": {
-    "source": 40,
-    "installed_wheel_core": 33,
-    "benchmark_tools": 7,
-    "external_center_contract": 4
+  "current_revision_checks": {
+    "benchmark_tools_tests": 8,
+    "new_regression_fails_on_baseline": true,
+    "new_regression_passes_after_fix": true,
+    "empty_comparison_replaces_previous_rows": true,
+    "fresh_empty_comparison_writes_fixed_header": true,
+    "nonempty_synthetic_comparison": {
+      "status": "passed",
+      "scope": "Deterministic synthetic 3-query/2-parent/2-bank, 3-metric nonempty comparison; 101 draws. No benchmark or encoder run.",
+      "before_public_commit": "423e8248fbc12fdb5c66a5dca79d1dade4a89527",
+      "outputs": {
+        "paired_ci.csv": {
+          "byte_identical": true,
+          "sha256": "31af84b2f6342ecbab56081983decaebf51cbaff173feab90c70862e5a31d74e"
+        },
+        "paired_ci.tex": {
+          "byte_identical": true,
+          "sha256": "998cb07e1279c27316b8611534f3a414807af5ad374214ab756078638fe28da4"
+        },
+        "receipt.json": {
+          "byte_identical": true,
+          "sha256": "8d343b21573e5b38ad4e406c52dbdf7161643a2e58727debbcae8fb6087ebb36"
+        },
+        "summary.tex": {
+          "byte_identical": true,
+          "sha256": "fa723f91b0147c2ebc1364b0eea6eebf463ce24f8ac935504126a724e04647e3"
+        },
+        "summary_percent.csv": {
+          "byte_identical": true,
+          "sha256": "fa8e55949215dfbe63cee56b27888e54e3c21c10b2c1bf16df7d424cc04c52f5"
+        }
+      }
+    },
+    "offline_wheel_install": {
+      "passed": true,
+      "version": "0.3.4",
+      "built_wheel_sha256": "cbc8a01fdfa3a0aabf511396f7866599998004a472459256f05c2293382c03a9",
+      "build_setuptools_version": "75.8.2",
+      "installed_CLI_help": [
+        "build-supports",
+        "predict",
+        "evaluate",
+        "replay",
+        "convert-mask"
+      ],
+      "packaged_source_files_byte_identical": [
+        "pclm/__init__.py",
+        "pclm/__main__.py",
+        "pclm/_readout.py",
+        "pclm/_vendor/CLIP_LICENSE",
+        "pclm/_vendor/__init__.py",
+        "pclm/_vendor/clip_model.py",
+        "pclm/api.py",
+        "pclm/core.py",
+        "pclm/data/pclm_vit_b16.json",
+        "pclm/model.py"
+      ]
+    },
+    "inference_and_config_files_byte_identical_to_baseline": true,
+    "statistical_estimators_byte_identical_to_baseline": true,
+    "source_core_test_suite_rerun": false,
+    "installed_core_test_suite_rerun": false,
+    "new_RGB_or_GPU_neural_forwards_run": false,
+    "full_benchmark_rerun": false
   },
-  "CLI_help": [
-    "build-supports",
-    "predict",
-    "evaluate",
-    "replay",
-    "convert-mask"
-  ],
-  "installed_CLI_help": true,
-  "installed_package_bytes_equal_source": true,
-  "packaged_configuration_and_third_party_license": true,
-  "baseline_commit": "79fae94c13f72b90a200ce7f1cb8636ada0322b2",
-  "byte_identical_valid_FP32_path_comparisons": 212,
-  "valid_FP32_path_max_abs_error": 0.0,
-  "external_centers_converted_to_FP32_before_scoring": true,
-  "per_support_epsilon_semantics_unchanged": true,
-  "table_coverage": {
+  "historical_v0_3_3_checks": {
+    "scope": "Unmodified previous CHECKS.json content and timestamp, retained as historical evidence; these checks were not rerun for v0.3.4.",
+    "original_checks_sha256": "ff4bf5277d60b390d77d187e130e0af0367d9ca65b1a65a4d1fdacb4f8727510",
+    "record": {
+      "status": "passed",
+      "version": "0.3.3",
+      "checked_utc": "2026-12-08T12:10:41.971752+00:00",
+      "scope": "Data-free source and installed-wheel tests; v0.3.2 FP32-path regression comparisons; current 11+42 table coverage audit. No new encoder or full benchmark run.",
+      "python": "3.12.13",
+      "unit_tests": {
+        "source": 40,
+        "installed_wheel_core": 33,
+        "benchmark_tools": 7,
+        "external_center_contract": 4
+      },
+      "CLI_help": [
+        "build-supports",
+        "predict",
+        "evaluate",
+        "replay",
+        "convert-mask"
+      ],
+      "installed_CLI_help": true,
+      "installed_package_bytes_equal_source": true,
+      "packaged_configuration_and_third_party_license": true,
+      "baseline_commit": "79fae94c13f72b90a200ce7f1cb8636ada0322b2",
+      "byte_identical_valid_FP32_path_comparisons": 212,
+      "valid_FP32_path_max_abs_error": 0.0,
+      "external_centers_converted_to_FP32_before_scoring": true,
+      "per_support_epsilon_semantics_unchanged": true,
+      "table_coverage": {
+        "main": 11,
+        "supplement": 42,
+        "S12": "PCLM relative-area bins; explicit group construction required"
+      },
+      "readout_sha256": "cb56563057dad2bb476c8e74469ee6d01861ffc9d0198e30e54bb3bcbf152804",
+      "built_wheel_sha256": "11009fbe857a7fd349a99fe761a6c4a3ca6140a152ccb8ae5ca46e79cf458afb",
+      "checkpoint_loading_mocked_for_precision_policy_tests": true,
+      "new_RGB_or_GPU_neural_forwards_run": false,
+      "full_benchmark_rerun": false,
+      "prior_release_archived_replay": {
+        "source_version": "0.3.2",
+        "rerun_for_v0_3_3": false,
+        "scope": "Historical evidence retained from the preceding release; not a new claim of independent benchmark reproduction.",
+        "queries": 5047,
+        "cohorts": 11,
+        "summary_rows": 220,
+        "CI_rows": 132,
+        "K20_support_slots": 2000,
+        "nested_K_slots": 3800,
+        "max_abs_error": 0.0,
+        "new_model_run": false
+      }
+    }
+  },
+  "table_coverage_at_packaging": {
     "main": 11,
-    "supplement": 42,
-    "S12": "PCLM relative-area bins; explicit group construction required"
-  },
-  "readout_sha256": "cb56563057dad2bb476c8e74469ee6d01861ffc9d0198e30e54bb3bcbf152804",
-  "built_wheel_sha256": "11009fbe857a7fd349a99fe761a6c4a3ca6140a152ccb8ae5ca46e79cf458afb",
-  "checkpoint_loading_mocked_for_precision_policy_tests": true,
-  "new_RGB_or_GPU_neural_forwards_run": false,
-  "full_benchmark_rerun": false,
-  "prior_release_archived_replay": {
-    "source_version": "0.3.2",
-    "rerun_for_v0_3_3": false,
-    "scope": "Historical evidence retained from the preceding release; not a new claim of independent benchmark reproduction.",
-    "queries": 5047,
-    "cohorts": 11,
-    "summary_rows": 220,
-    "CI_rows": 132,
-    "K20_support_slots": 2000,
-    "nested_K_slots": 3800,
-    "max_abs_error": 0.0,
-    "new_model_run": false
+    "supplement": 40,
+    "total": 51,
+    "csv_sha256": "ac2be8fa3bbdf594b293333c298292d3c924c1a042cea0d844f9dd553bd70eb5",
+    "index_revision": "20261209",
+    "index_receipt_sha256": "ba32a341db5798b32e47e0ed3471026263ecd7cc5d3a4db9e2e4a04328751a3d",
+    "historical_csv_sha256": "181b978d55fc1bf7288ba36e338723b427ae8243d731176f954f76d448f524ea",
+    "scope": "Index inventory at packaging, not a new experimental or statistical rerun."
   }
 }

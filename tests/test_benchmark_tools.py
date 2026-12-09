@@ -86,6 +86,39 @@ class BenchmarkToolsTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "lacks 1 selected queries"):
                 summarize(p / "metrics.csv", p / "groups.csv", p / "comparisons.json", p / "out", draws=101)
 
+    def test_empty_comparisons_replace_previous_interval_csv(self):
+        with tempfile.TemporaryDirectory() as directory:
+            p = Path(directory)
+            rows, groups = [], []
+            for i in range(2):
+                identity = dict(dataset="test", image_id=f"q{i}", class_name="bird")
+                groups.append(dict(group="test", **identity))
+                rows.append(dict(**identity, method="PCLM", bank="11", AP=.7 - .1*i))
+                rows.append(dict(**identity, method="baseline", bank="", AP=.2 + .1*i))
+            self.write_csv(p / "metrics.csv", rows)
+            self.write_csv(p / "groups.csv", groups)
+            comparisons = p / "comparisons.json"
+            comparisons.write_text(json.dumps([dict(group="test", reference="PCLM",
+                comparator="baseline", metrics=["AP"], family_tests=1)]))
+            summarize(p / "metrics.csv", p / "groups.csv", comparisons, p / "out", draws=20)
+            with (p / "out/paired_ci.csv").open(newline="") as stream:
+                previous = csv.DictReader(stream)
+                expected_header = previous.fieldnames
+                self.assertEqual(len(list(previous)), 1)
+            comparisons.write_text("[]")
+            # Exercise both stale-output replacement and an initially empty run.
+            for output in (p / "out", p / "fresh"):
+                summary, intervals = summarize(p / "metrics.csv", p / "groups.csv",
+                    comparisons, output, draws=20)
+                self.assertTrue(summary)
+                self.assertEqual(intervals, [])
+                with (output / "paired_ci.csv").open(newline="") as stream:
+                    current = csv.DictReader(stream)
+                    self.assertEqual(current.fieldnames, expected_header)
+                    self.assertEqual(list(current), [])
+                self.assertEqual(json.loads((output / "receipt.json").read_text())["paired_rows"], 0)
+                self.assertNotIn("baseline", (output / "paired_ci.tex").read_text())
+
     def test_metric_loader_rejects_missing_banks_duplicates_and_percentage_units(self):
         with tempfile.TemporaryDirectory() as directory:
             p = Path(directory) / "bad.csv"

@@ -311,7 +311,15 @@ Version 0.3.1 changes this precision-policy plumbing and no score, prototype,
 interpolation, weighting, or metric formula. The current source and installed-package checks are recorded in `CHECKS.json`.
 Earlier implementation history remains available through Git commits.
 
-## v0.3.3 API precision and table coverage
+## v0.3.4 output handling and manuscript index
+
+Version 0.3.4 makes `benchmarks.aggregate` write a fixed-header, zero-row
+`paired_ci.csv` when the comparison list is empty, replacing any interval rows
+from a previous run in the same output directory. Nonempty statistical outputs
+and the PCLM inference and metric formulas are unchanged. `CHECKS.json` separates
+this revision's checks from the preserved v0.3.3 test record; see `CHANGELOG.md`.
+
+## API precision and current table coverage
 
 Version 0.3.3 applies the declared FP32 scoring policy to explicitly supplied
 centers before the two dot products, including FP64 arrays and nested lists.
@@ -319,14 +327,20 @@ Fitted centers and CLI centers were already FP32; their arithmetic is unchanged.
 Per-support epsilon normalization and the final class-mean rejection policy are
 unchanged. `CHECKS.json` records regression comparisons with v0.3.2.
 
-The computational coverage index in
+The current computational coverage index in
 [benchmarks/TABLE_COVERAGE.csv](benchmarks/TABLE_COVERAGE.csv) follows the
-8 December manuscript's 11 main tables and 42 supplementary tables.
-Supplementary Table S12 contains PCLM relative-canvas-area bins and needs
-explicit area-bin groups; the primary comparison adapter does not construct all
-four bins. `TABLE_COVERAGE.csv` distinguishes available calculations from
-missing experiment runners and upstream inputs; it is separate from the
-53-table data-source crosswalk `TABLE_DATA_INDEX.csv` in the
+9 December revised manuscript: 11 main tables and 40 supplementary tables.
+The unchanged 8 December 53-table index is retained in
+[benchmarks/historical/TABLE_COVERAGE_20261208.csv](benchmarks/historical/TABLE_COVERAGE_20261208.csv).
+Current Supplementary Table S11 (historical S12) contains PCLM
+relative-canvas-area bins and needs explicit area-bin groups; the primary
+comparison adapter does not construct all four bins. `TABLE_COVERAGE.csv`
+distinguishes available calculations from missing experiment runners and
+upstream inputs. It is separate from the 51-table data-source index
+`TABLE_DATA_INDEX.csv`. The display crosswalk and source snapshots are packaged
+in `PCLM_Manuscript_Index_Revision_20261209.zip`; `TABLE_CROSSWALK.json/csv`
+inside that ZIP maps historical table identities to the revised display. The
+data entry point is the
 [public Google Drive data folder](https://drive.google.com/drive/folders/1EzVuJEEiyz3izpwyUf-iLe6dOXIf7aD1).
 Availability of archived outputs does not add missing inference runners to the
 wheel or imply that every historical confidence interval is reproduced by the
@@ -348,8 +362,15 @@ addendum (`PCLM_Current_Patch_and_Figures_20261208.zip`), protocol manifests
 prediction archives (`PCLM_Predictions_*.zip`), alongside top-level
 `DATA_README.txt`, `ARCHIVE_INVENTORY.json`, `ARCHIVES.json`, `restore_data.py`,
 `SHA256SUMS`, `TRANSPORT_SHA256SUMS`, `TABLE_DATA_INDEX.json`,
-`TABLE_DATA_INDEX.csv`, and `FIGURE_DATA_INDEX.json` mapping all 53 tables and
-seven figures. Default PCLM results (unsmoothed bilinear score reconstruction
+`TABLE_DATA_INDEX.csv`, and `FIGURE_DATA_INDEX.json`. The current display index
+maps 51 tables (11 main and 40 supplementary) and seven figures. The separate
+`PCLM_Manuscript_Index_Revision_20261209.zip` adds the revised display index and
+historical-to-current crosswalk to the 46 preserved logical archives, giving
+47 logical ZIPs in the revised distribution. All 46 original ZIPs, including
+`Protocol_Manifests.zip` and the December 8 patch ZIP, retain their original
+bytes and internal documentation. This index revision does not rerun any
+experiment or replace the original 53-table index inside historical archives.
+Default PCLM results (unsmoothed bilinear score reconstruction
 and normalized Gaussian fusion, `sigma=0.5`) remain clearly distinguished from
 historical and alternative readouts. Archived prediction grids are generated
 study outputs rather than intermediate feature tensors or source datasets, and
@@ -357,3 +378,8 @@ do not supply every heatmap or a complete feature cache. Obtain original
 third-party benchmark images and annotations (PASCAL VOC, COCO, ADE20K,
 Oxford-IIIT Pets, and CUB-200-2011) from their official dataset providers, and
 load OpenAI CLIP model checkpoints from a local path.
+
+Large logical ZIPs may use mixed-size binary parts, including adaptive 16 MiB
+segments such as `.part001.seg001` or `.zip.seg001`. Reconstruct them using
+`restore_data.py` and the exact part order in `ARCHIVES.json`, not filename
+sorting; follow the current `DATA_README.txt` in the data folder.
